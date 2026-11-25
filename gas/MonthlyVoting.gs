@@ -1,10 +1,11 @@
 /** 開催年月（JST）×朝夜の参加上限。表示状態と独立して本人の日数を数える。 */
-var MONTHLY_VOTING_VERSION = 'special-practice-20261119-v1';
+var MONTHLY_VOTING_VERSION = 'special-practices-20261125-v2';
 
-/** 2026/11/19 東体育館の追加枠だけ月上限の対象外。ID再利用や日程変更へ広げない。 */
+/** 指定した追加枠だけ月上限の対象外。ID・開催年月日・時刻・会場・部をすべて照合する。 */
 function votingMonthlyExemptPractice_(id, day, time, place, session) {
-  return id === '1119pm' && day === '2026-11-19' && time === '20:00-22:00'
-    && place === '東体育館' && session === 'pm';
+  if (session !== 'pm' || time !== '20:00-22:00') return false;
+  return (id === '1119pm' && day === '2026-11-19' && place === '東体育館')
+    || (id === '1129pm' && day === '2026-11-29' && place === '西体育館');
 }
 
 function votingPracticeCatalog_() {
@@ -125,7 +126,13 @@ function verifyMonthlyVotingReadOnly() {
   accepts(ids('2026-11',4).concat(['1119pm']));
   accepts(['1119pm'].concat(ids('2026-11',4)));
   rejects(ids('2026-11',5).concat(['1119pm']));
-  var result = {readOnly:true,morningUnlimited:true,monthlyVotingVersion:MONTHLY_VOTING_VERSION,practiceCount:Object.keys(catalog).length,monthCounts:months,syntheticChecks:10,monthlyExemptPracticeIds:Object.keys(catalog).filter(function(id){return catalog[id].practice.monthlyLimitExempt === true;})};
+  // 11/29の追加枠も、既存票・準メンバーを含め通常回数に加算しない。
+  sample['1129pm'] = {visible:true,cancelled:false,practice:{id:'1129pm',monthKey:'2026-11',session:'pm',monthlyLimitExempt:votingMonthlyExemptPractice_('1129pm','2026-11-29','20:00-22:00','西体育館','pm')}};
+  accepts(ids('2026-11',4).concat(['1119pm','1129pm']));
+  rejects(ids('2026-11',5).concat(['1129pm']));
+  validateMonthlyVoting_(uid,TIER.SEMI,ids('2026-11',2).concat(['1129pm']),sample,[]);
+  if(votingMonthlyExemptPractice_('1129pm','2027-11-29','20:00-22:00','西体育館','pm') || votingMonthlyExemptPractice_('1129pm','2026-11-29','20:00-22:00','東体育館','pm'))throw new Error('11/29特例の日時・会場照合に失敗しました。');
+  var result = {readOnly:true,morningUnlimited:true,monthlyVotingVersion:MONTHLY_VOTING_VERSION,practiceCount:Object.keys(catalog).length,monthCounts:months,syntheticChecks:14,monthlyExemptPracticeIds:Object.keys(catalog).filter(function(id){return catalog[id].practice.monthlyLimitExempt === true;})};
   Logger.log(JSON.stringify(result));
   return result;
 }

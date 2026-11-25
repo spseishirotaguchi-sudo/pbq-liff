@@ -87,3 +87,32 @@ test('画面の準メンバー2回と運営・朝の無制限も維持',()=>{
   const {c}=front(2);['1119pm','n0','n1','n2'].forEach(id=>c.toggle(id));assert.equal(c.monthlySelectedCount('2026-11','pm'),2);assert.equal(c.state.selected.n2,undefined);
   c.state.unlimited=true;c.state.isAdmin=true;c.state.practices.forEach(p=>c.state.selected[p.id]=false);c.state.practices.forEach(p=>c.toggle(p.id));assert.equal(c.selectedCount(),6);
 });
+
+const november29 = (extra={}) => Object.assign(['1129pm','11/29(日)','20:00-22:00','西体育館',25,true,10,5,'夜の部',true,2026,'開催予定'],extra);
+test('11/29は指定の日時・会場・部だけが対象外で、25/5/10の独立枠を維持',()=>{
+  const p=server([november29()]).catalog['1129pm'].practice;
+  assert.equal(p.monthlyLimitExempt,true);assert.deepEqual([p.capacity,p.capSemi,p.capTrial],[25,5,10]);
+  for(const patch of [{0:'1128pm'},{1:'11/28(土)'},{2:'19:00-22:00'},{3:'東体育館'},{8:'朝の部'},{10:2027}]){
+    const r=november29(patch);assert.equal(server([r]).catalog[r[0]].practice.monthlyLimitExempt,false,JSON.stringify(patch));
+  }
+});
+test('11/19と11/29の両方を通常4回と同時に追加でき、通常5回は許可しない',()=>{
+  const h=server([...rows(),november29()]);h.validate(['n0','n1','n2','n3','1119pm','1129pm']);
+  assert.throws(()=>h.validate(['n0','n1','n2','n3','n4','1129pm']),/月に4回/);
+});
+test('11/29は準メンバーの通常2回に追加でき、通常3回は従来通り拒否',()=>{
+  const h=server([...rows(),november29()]);h.validate(['n0','n1','1129pm'],[],'semi');
+  assert.throws(()=>h.validate(['n0','n1','n2','1129pm'],[],'semi'),/月に2回/);
+});
+test('非表示・確定・待機の11/29も通常回数を消費しない',()=>{
+  for(const status of ['confirmed','waitlist']){
+    const h=server([...rows(),november29({5:false})]);h.validate(['n0','n1','n2','n3'],[own('1129pm',{status})]);
+    assert.equal(h.c.votingMonthlyEntries_('test',h.catalog,[own('1129pm',{status})])[0].monthlyLimitExempt,true);
+  }
+});
+test('画面は11/29を追加しても通常4回のカウントを保ち、特例を明記',()=>{
+  const {c,el}=front();c.state.practices.push(server([november29()]).catalog['1129pm'].practice);
+  ['n0','n1','n2','n3','1119pm','1129pm'].forEach(id=>c.toggle(id));
+  assert.equal(c.state.selected['1129pm'],true);assert.equal(c.monthlySelectedCount('2026-11','pm'),4);
+  assert.equal((el('root').innerHTML.match(/特例：この日は月の回数制限に含みません/g)||[]).length,2);
+});
