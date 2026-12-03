@@ -300,7 +300,7 @@ function boot(){
     });
 }
 
-var APP_VERSION = '2026.12.03 日別申込';
+var APP_VERSION = '2026.12.03 日別申込 v2';
 var FEW_LEFT_THRESHOLD = 3; // 残り数名バッジのしきい値（自分が入れる枠が3以下なら「残り数名」）
 
 var SES = { am:{ label:'朝の部', note:'平日 9:00-12:00', kicker:'MORNING SESSION' },
@@ -376,7 +376,6 @@ function renderHead_(){
 }
 
 function paintSnapshot_(){
-  if (state.mode !== 'trial') seedFromServer();
   renderHead_();
   render();
   var f = q('fresh'); if (f) f.textContent = '前回の内容を表示中・最新を読み込み中…';

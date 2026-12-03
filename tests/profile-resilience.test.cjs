@@ -24,3 +24,27 @@ test('全角数字の生年月日も半角にそろえて保存する',async()=>
 test('存在しない日付・小数・未来の日付は保存しない',()=>{for(const vals of [['2001','2','31'],['2001','1.5','1'],['2026','12','31']]){const h=harness();fill(h);['pf-y','pf-m','pf-d'].forEach((k,i)=>h.el(k).value=vals[i]);h.c.apiPost=()=>{throw Error('must not save');};h.c.submitProfile();assert.equal(h.c.state.profileBusy,false);assert.match(h.el('msg').innerHTML,/生年月日/);}});
 test('通常のメンバー投票は従来のAPIを使う',async()=>{const h=harness();Object.assign(h.c.state,{entryMode:'',mode:'',hasProfile:true});h.booking.accountTier='member';h.booking.canVote=true;await h.c.loadAll();assert.deepEqual(h.calls,['bootstrap']);assert.equal(h.c.state.mode,'');});
 test('LINEアカウント切替では入力途中の個人情報を引き継がない',()=>{const h=harness();fill(h);h.c.captureProfileDraft_();h.c.resetForOtherUser_();assert.equal(h.c.state.profileDraft,null);});
+
+test('保存済みの練習日があっても、起動時にLINE認証と最新データ取得へ進む',async()=>{
+  for(const tier of ['member','semi','trial']){
+    const h=harness();
+    Object.assign(h.c.state,{fresh:false,session:'am',entryMode:'',mode:''});
+    h.c.location.search='';
+    h.booking.accountTier=tier;
+    h.booking.canVote=tier!=='trial';
+    h.c.localStorage.getItem=()=>JSON.stringify({
+      userId:'synthetic',practices:h.booking.practices,mine:[],accountTier:tier,
+      canVote:tier!=='trial',hasProfile:true,ts:Date.now()
+    });
+    h.c.liff={
+      init:async()=>{},isLoggedIn:()=>true,
+      getDecodedIDToken:()=>({sub:'synthetic'}),getIDToken:()=>'synthetic-token'
+    };
+    h.c.boot();
+    if(tier!=='trial') assert.match(h.el('root').innerHTML,/data-practice-book="1016am" disabled/);
+    await settle();
+    assert.deepEqual(h.calls,['bootstrap']);
+    assert.equal(h.c.state.fresh,true);
+    if(tier!=='trial') assert.match(h.el('root').innerHTML,/data-practice-book="1016am">申し込む/);
+  }
+});
