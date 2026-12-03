@@ -5,11 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>p.b.q｜管理ページ</title>
+<link rel="preconnect" href="https://static.line-scdn.net" crossorigin>
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preload" href="https://static.line-scdn.net/liff/edge/2/sdk.js" as="script">
 <style>
 :root{--paper:#efede7;--surface:#fffefa;--ink:#1d1b19;--muted:#645c54;--line:#d9d2c9;--red:#a51f3b;--green:#235c43;--good:#e7f4eb;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif;color:var(--ink);background:var(--paper)}
 *{box-sizing:border-box}h1,h2,p,ol{margin:0}button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:disabled{cursor:default;opacity:.58}a{color:inherit}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 header{background:var(--surface);border-top:4px solid var(--red);border-bottom:1px solid var(--line)}.top,main,.nav-inner{width:min(calc(100% - 30px),820px);margin:auto}.top{display:flex;align-items:center;gap:15px;min-height:64px}.mark{font:bold italic 31px/1 Georgia,serif;letter-spacing:-.07em}.top h1{font-size:16px}.mode{margin-left:auto;font-size:12px;color:var(--muted)}
-nav{border-bottom:1px solid var(--line)}.nav-inner{display:grid;grid-template-columns:1fr 1fr 1.4fr 1fr 1fr 1.4fr}nav button{font-size:clamp(11px,2.5vw,14px);font-weight:750;background:none;border:0;border-bottom:3px solid transparent;min-height:49px;padding:3px 0;white-space:nowrap}nav button[aria-current]{color:var(--red);border-color:var(--red)}
+nav{border-bottom:1px solid var(--line)}.nav-inner{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}nav button{font-size:clamp(11px,2.5vw,14px);font-weight:750;background:none;border:0;border-bottom:3px solid transparent;min-height:49px;padding:3px 0;white-space:nowrap}nav button[aria-current]{color:var(--red);border-color:var(--red)}
 main{padding:23px 0 56px}h2{font-size:22px;line-height:1.25}section+section{margin-top:14px}.desc,.muted{color:var(--muted);font-size:13px}.desc{margin:5px 0 15px}.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:15px}.panel-title{margin-bottom:8px;font-size:17px}.fields{display:grid;gap:10px}label{display:grid;gap:4px;font-size:13px;font-weight:700;min-width:0}select,input{width:100%;min-height:44px;padding:8px;border:1px solid #91877a;border-radius:5px;background:#fff}input[type=checkbox]{width:21px;height:21px;min-height:0;margin:0;accent-color:var(--green);flex:none}fieldset{border:0;padding:0;margin:0;min-width:0}
 .picker{margin-bottom:12px}.status-line{margin:5px 0 8px;font-size:13px;font-weight:650;color:var(--green)}.status-line:empty{display:none}.status-line.error{color:var(--red)}.summary{display:flex;gap:9px;flex-wrap:wrap;margin:10px 0}.summary span{padding:4px 8px;border-radius:4px;background:var(--paper);font-size:12px;color:var(--muted)}.summary strong{color:var(--ink);font-variant-numeric:tabular-nums}
 .rows{list-style:none;padding:0}.rows>li{border-bottom:1px solid var(--line)}.rows>li:first-child{border-top:1px solid var(--line)}.row{display:flex;align-items:center;gap:10px;min-height:49px;padding:5px 4px;font-weight:650;overflow-wrap:anywhere}.row small{display:block;font-size:12px;color:var(--muted);font-weight:500}.row-end{margin-left:auto;text-align:right;flex-shrink:0}.row:has(:checked){background:var(--good)}.row input[disabled]{opacity:.45}.rank-no{width:29px;text-align:center;font-weight:750;color:var(--red);flex:none}.num{font-weight:800;font-variant-numeric:tabular-nums}
@@ -34,7 +38,7 @@ button.action,.filters button{min-height:44px;padding:8px 13px;background:var(--
 <button data-tab="ranking">ランキング</button><button data-tab="awards">年間表彰</button><button data-tab="capacity">定員</button>
 <button data-tab="finance">収支</button><button data-tab="preview">マイページ</button>
 </div></nav>
-<main><div id="status" class="status-line" role="status"></div><div id="view"></div></main>
+<main><div id="status" class="status-line" role="status">LINEで本人確認中…</div><div id="view"></div></main>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script>
 'use strict';
@@ -55,23 +59,67 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g,char => ({'&':'&amp;
 const yen = amount => money.format(amount)+'円';
 const title = day => day.date.replaceAll('-','/')+' '+day.time+' '+day.title+(day.cancelled?'（中止）':'');
 const options = (days,key) => days.map(day => '<option value="'+esc(day.key)+'" '+(key===day.key?'selected':'')+'>'+esc(title(day))+'</option>').join('');
+const READ_ACTIONS = new Set(['startup','attendance','rewards','ranking','awards','capacity','finance']);
+const READ_BACKUP_DELAY = 2500;
+const REQUEST_TIMEOUT = 25000;
+
+async function fetchOperation(body,signal){
+  const response = await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body,credentials:'omit',cache:'no-store',signal});
+  if (!response.ok) throw new TypeError('管理APIの通信に失敗しました。');
+  return response.json();
+}
+
+function requestOperation(body,readOnly){
+  return new Promise((resolve,reject)=>{
+    const requests=[];
+    let complete=false,failed=0,backup;
+    const limit=readOnly?2:1;
+    const timeout=setTimeout(()=>finish(reject,new Error('応答に時間がかかっています。もう一度開いてください。')),REQUEST_TIMEOUT);
+
+    function finish(settle,value){
+      if(complete) return;
+      complete=true;
+      clearTimeout(timeout);
+      clearTimeout(backup);
+      requests.forEach(controller=>controller.abort());
+      settle(value);
+    }
+
+    function launch(){
+      if(complete || requests.length>=limit) return;
+      const controller=new AbortController();
+      requests.push(controller);
+      fetchOperation(body,controller.signal).then(
+        result=>finish(resolve,result),
+        error=>{
+          if(complete) return;
+          failed++;
+          if(requests.length<limit) launch();
+          if(failed===limit) finish(reject,error);
+        }
+      );
+    }
+
+    launch();
+    if(readOnly) backup=setTimeout(launch,READ_BACKUP_DELAY);
+  });
+}
+
 async function request(action,input={}){
   if (linePage) {
     const idToken = liff.getIDToken();
     if (!lineUser || !idToken) throw new Error('公式LINEのリッチメニューから開き直してください。');
-    const controller = new AbortController();
-    const timer = setTimeout(()=>controller.abort(),25000);
     try {
-      const response = await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
-        body:JSON.stringify({uid:lineUser,idToken,action,input}),credentials:'omit',cache:'no-store',signal:controller.signal});
-      const result = await response.json();
+      const body=JSON.stringify({uid:lineUser,idToken,action,input});
+      const result=await requestOperation(body,READ_ACTIONS.has(action));
       if (!result.ok) throw new Error(result.error || '管理ページを開き直してください。');
       return result.result;
     } catch (error) {
       if (error instanceof TypeError || error instanceof SyntaxError || error.name==='AbortError')
         throw new Error('通信を確認し、管理ページを開き直してください。');
       throw error;
-    } finally {clearTimeout(timer);}
+    }
   }
   if (googlePage) return new Promise((resolve,reject) => google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).pbqOperations(action,input));
   throw new Error('公式LINEのリッチメニューから開いてください。');
@@ -312,6 +360,7 @@ work(async()=>{
     if (!liff.isInClient() || !liff.isLoggedIn()) throw new Error('この管理ページは、公式LINEのリッチメニューから開いてください。');
     lineUser = liff.getDecodedIDToken()?.sub || '';
   }
+  announce('出欠を読み込み中…');
   const startup = await request('startup');
   state.calendar = startup.calendar;
   current = startup.attendance;
@@ -320,7 +369,7 @@ work(async()=>{
   state.capacityDay = days.find(day=>day.kind==='practice'&&!day.cancelled&&!day.started)?.key || '';
   state.month = state.calendar.today.slice(0,7);
   renderAttendance(current);
-});
+},'LINEで本人確認中…');
 </script>
 </body>
 </html>
