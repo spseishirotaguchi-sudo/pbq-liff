@@ -10,6 +10,7 @@
 <link rel="dns-prefetch" href="https://api.line.me">
 <link rel="preload" href="https://static.line-scdn.net/liff/edge/2/sdk.js" as="script">
 <link rel="stylesheet" href="assets/app.css?v=20261027-admin">
+<link rel="stylesheet" href="assets/practice-duties.css?v=1">
 </head>
 <body>
 <header class="brandbar"><div><span class="wordmark">p.b.q</span><span class="brand-caption">FUKUOKA<br>BASKETBALL CLUB</span><span class="service-name">練習日・参加申込み</span></div></header>
@@ -45,6 +46,55 @@ var state = { userId:"", lineName:"", idToken:"",
               accountTier:'', entryMode:'', profileCompleted:false, trialDraft:null, profileDraft:null,
               fresh:false };   // fresh=サーバーから最新を受け取ったか（それまで送信させない）
 var refreshTimer = null;
+var practiceDuties = {}, practiceDutyDraft = {};
+var dutyLabels = {photo:'撮影役', referee:'審判役'};
+var dutyRead = 0;
+function refreshPracticeDuties_(){
+  if (!state.fresh || !state.isMember || state.mode==='trial' || state.mode==='profile' ||
+      !state.idToken || state.busy || state.guestForm) return;
+  var uid=state.userId, serial=++dutyRead;
+  return apiPost({action:'practice_duties',lineUserId:uid,idToken:state.idToken}).then(function(data){
+    if (!data.ok || serial!==dutyRead || uid!==state.userId) return;
+    var next=data.slots || {};
+    if(JSON.stringify(next)===JSON.stringify(practiceDuties)) return;
+    practiceDuties=next;
+    if (!state.busy && !state.guestForm && !state.adminView) render();
+  }).catch(function(){ /* 通常投票は既存のAPI結果で表示を続ける。 */ });
+}
+function practiceDutyEditor_(p,mine){
+  var slots=practiceDuties[p.id];
+  if (!slots) return '';
+  var available=slots.accepting && !mine ? Object.keys(dutyLabels).filter(function(role){return !(role in slots);}) : [];
+  var draft=practiceDutyDraft[p.id];
+  if (available.indexOf(draft)===-1) draft='play';
+  var content=(slots.mine?'<p class="duty-own">参加確定　'+dutyLabels[slots.mine]+'・参加費無料</p>':'');
+  if(slots.accepting && !mine) content+='<label class="duty-label">参加方法<select data-duty-select="'+esc(p.id)+'"><option value="play">プレー参加</option>'
+    + available.map(function(role){return '<option value="'+role+'" '+(draft===role?'selected':'')+'>'+dutyLabels[role]+'として参加</option>';}).join('')
+    + '</select></label>';
+  if(draft!=='play') content+='<div class="duty-actions"><p>担当専任・プレーなし／参加費無料</p><button type="button" class="duty-submit" data-duty-book="'+esc(p.id)+'" '+(state.busy?'disabled':'')+'>申し込む</button></div>';
+  if(slots.mine && slots.open) content+='<button type="button" class="duty-cancel" data-duty-cancel="'+esc(p.id)+'" '+(state.busy?'disabled':'')+'>担当の申込みを取り消す</button>';
+  return content?'<div class="duty-editor">'+content+'</div>':'';
+}
+function practiceDutyRoster_(pid){
+  var slots=practiceDuties[pid];
+  if(!slots) return '';
+  return '<dl class="duty-roster">'+Object.keys(dutyLabels).map(function(role){
+    return '<div><dt>'+dutyLabels[role]+'</dt><dd>'+esc(slots[role] || '未定')+'</dd></div>';
+  }).join('')+'</dl>';
+}
+function submitPracticeDuty_(pid,role){
+  if (state.busy || !state.fresh || !state.userId || state.guestForm) return;
+  state.busy=true; render(); updateSubmitBtn();
+  apiPost({action:'save_practice_duty',lineUserId:state.userId,idToken:state.idToken,practiceId:pid,role:role}).then(function(data){
+    state.busy=false;
+    if (data.ok) { delete practiceDutyDraft[pid]; showMsg(data.message,''); }
+    else if (!handleAuthFail(data)) showMsg(data.error,'err');
+    render();updateSubmitBtn();refreshPracticeDuties_();
+  }).catch(function(){
+    state.busy=false;render();updateSubmitBtn();
+    showMsg('通信が途切れました。参加状況を読み直します。','err');refreshPracticeDuties_();
+  });
+}
 function qparam(k){ try{ return new URLSearchParams(location.search).get(k) || ""; }catch(e){ return ""; } }
 function hasAdminParam(){ return qparam('admin') === '1'; }
 function isTrialMode(){ return qparam('mode') === 'trial'; }
@@ -301,6 +351,7 @@ function paintSnapshot_(){
   updateSubmitBtn();
 }
 function resetForOtherUser_(){
+  practiceDuties = {}; practiceDutyDraft = {}; dutyRead++;
   state.practices = []; state.roster = []; state.adminRoster = {}; state.mine = []; state.myGuests = []; state.myTrials = [];
   state.selected = {}; state.touched = false; state.myRemaining = {}; state.myMonthlyEntries = []; state.monthlySessionLimits = {};
   state.canVote = true; state.hasProfile = true; state.isAdmin = false; state.isMember = false;
@@ -363,6 +414,7 @@ function loadAll(){
       render();
       updateSubmitBtn();
       saveSnapshot();
+      refreshPracticeDuties_();
       scheduleRefresh();
     })
     .catch(function(e){ state.loadFailed = true; updateSubmitBtn(); markLive(false); showMsg('つながりにくくなっています（' + (e && e.message ? e.message : e) + '）。\n少し待ってから「更新」を押すか、画面を閉じて開き直してください。', 'err'); scheduleRefresh(); });
@@ -477,6 +529,7 @@ function silentRefresh(manual){
         window.scrollTo(0, y);
         saveSnapshot();
       } else { markLive(false); }
+      if (state.session || manual) refreshPracticeDuties_();
       if (!manual) scheduleRefresh();
     })
     .catch(function(){ markLive(false); if (!manual) scheduleRefresh(); });
@@ -720,12 +773,14 @@ function render(){
       +     '<div>' + badge + '</div>'
       +   '</div>'
       + '</div>'
+      + practiceDutyEditor_(p,mine)
       + adminParticipationHtml_(p.id)
       + '<button class="rtoggle" aria-controls="rp-' + esc(p.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '" onclick="toggleExpand(\'' + p.id + '\')">'
       +   '<span>参加者リスト（確定 ' + conf + (wait > 0 ? ' ／ 待ち ' + wait : '') + (tn > 0 ? ' ／ 体験 ' + tn : '') + '）</span><span class="arw">▼</span>'
       + '</button>'
       + '<div class="rpanel" id="rp-' + p.id + '" ' + (open ? '' : 'hidden') + '>'
       +   '<div class="rgrp"><div class="rt">受付（' + conf + '）</div><ol>' + nameList(confList) + '</ol></div>'
+      +   practiceDutyRoster_(p.id)
       +   (wait > 0 ? '<div class="rgrp w"><div class="rt">キャンセル待ち（' + wait + '・先着順）</div><ol>' + waitList.map(function(n){ return '<li>' + esc(n || '(名前なし)') + '</li>'; }).join('') + '</ol></div>' : '')
       +   (tn > 0 ? '<div class="rgrp"><div class="rt">体験（' + tn + ' / ' + (r.capTrial || p.capTrial || 0) + '）</div><ol>' + trials.map(function(n){ return '<li>' + esc(n || '(名前なし)') + '</li>'; }).join('') + '</ol></div>' : '')
       + '</div>'
@@ -916,6 +971,9 @@ function monthlySelectedCount(month, ses){
   return Object.keys(counted).length;
 }
 function toggle(pid){
+  if (practiceDuties[pid] && practiceDuties[pid].mine && !state.selected[pid]){
+    showMsg('担当で申込済みの日です。プレー参加へ変更する場合は担当を取り消してください。','err'); return;
+  }
   var p = pById(pid), ses = sessionOf(p), limit = sessionLimit_(ses);
   if (!p) return;
   if (limit !== null && p.monthlyLimitExempt !== true && !state.selected[pid]){
@@ -926,7 +984,7 @@ function toggle(pid){
       showMsg(p.monthKey + 'の' + SES[ses].label + 'に参加できるのは月に' + limit + '回までです。同じ月のほかの日のチェックを外してから選んでください。','err');
       return;
     }
-  } showMsg('',''); state.touched = true; state.selected[pid] = !state.selected[pid]; render();
+  } showMsg('',''); state.touched = true; state.selected[pid] = !state.selected[pid]; delete practiceDutyDraft[pid]; render();
   var picks = document.querySelectorAll('[data-pid]');
   for (var i=0;i<picks.length;i++) if (picks[i].getAttribute('data-pid') === pid){ picks[i].focus({preventScroll:true}); break; }
 }
@@ -1256,6 +1314,22 @@ q('submitBtn').addEventListener('click', function(){
     });
 });
 
+q('root').addEventListener('change',function(e){
+  var pid=e.target.getAttribute('data-duty-select');
+  if (!pid) return;
+  practiceDutyDraft[pid]=e.target.value;
+  if(e.target.value!=='play' && !mineFor(pid) && state.selected[pid]) state.selected[pid]=false;
+  render();
+  var select=[].find.call(q('root').querySelectorAll('[data-duty-select]'),function(el){return el.getAttribute('data-duty-select')===pid;});
+  if(select) select.focus({preventScroll:true});
+});
+q('root').addEventListener('click',function(e){
+  var btn=e.target.closest('[data-duty-book],[data-duty-cancel]');
+  if(!btn) return;
+  var book=btn.getAttribute('data-duty-book'), cancel=btn.getAttribute('data-duty-cancel');
+  if(book) submitPracticeDuty_(book,practiceDutyDraft[book]);
+  if(cancel) submitPracticeDuty_(cancel,'');
+});
 document.getElementById('root').addEventListener('keydown', function(e){
   var pick = e.target.closest('[data-pid]');
   if (pick && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); toggle(pick.getAttribute('data-pid')); }

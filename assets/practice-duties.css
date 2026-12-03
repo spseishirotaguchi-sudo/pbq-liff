@@ -1,0 +1,16 @@
+#submitBtn:not(:disabled):not(.warn),.duty-submit{background:#21634b;color:white}
+#submitBtn:not(:disabled):not(.warn):hover,.duty-submit:not(:disabled):hover{background:#174f3b}
+.duty-editor{display:grid;gap:9px;margin:0 18px 15px;padding:11px 13px;background:#f4f6f2;border:1px solid #d9e1d7;border-radius:5px}
+.duty-label{display:grid;gap:6px;color:#39473e;font-size:12px;font-weight:700}
+.duty-label select{width:100%;min-width:0;min-height:44px;padding:8px 10px;font:inherit;font-size:16px;font-weight:600;line-height:1.4;background:#fff;color:#232d27;border:1px solid #9eaa9e;border-radius:4px}
+.duty-own,.duty-actions p{margin:0;color:#33473c;font-size:12px;line-height:1.5}
+.duty-own{font-weight:700}
+.duty-actions{display:grid;gap:8px}
+.duty-submit,.duty-cancel{min-height:44px;padding:8px 10px;border:1px solid #21634b;border-radius:4px;font:inherit;font-size:14px;font-weight:750}
+.duty-cancel{justify-self:start;color:#215440;background:white}
+.duty-submit:disabled,.duty-cancel:disabled{opacity:.55}
+.duty-editor :focus-visible{outline:2px solid #21634b;outline-offset:2px}
+.duty-roster{display:grid;gap:4px;margin:12px 0 0;padding:9px 10px;background:#eaf0e8;border-radius:4px}
+.duty-roster div{display:grid;grid-template-columns:4em minmax(0,1fr);gap:6px;font-size:12px;line-height:1.5}
+.duty-roster dt{font-weight:750}.duty-roster dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:360px){.duty-editor{margin-inline:13px}}
