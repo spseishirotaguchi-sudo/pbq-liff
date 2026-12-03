@@ -70,7 +70,7 @@ function practiceBookingEditor_(p,mine){
     content='<label class="duty-label">参加方法<select data-duty-select="'+pid+'"'+disabled+'><option value="play">プレー参加</option>'
       + available.map(function(role){return '<option value="'+role+'" '+(draft===role?'selected':'')+'>'+dutyLabels[role]+'として参加</option>';}).join('')
       + '</select></label>'
-      + (draft==='play' ? '' : '<p class="duty-note">担当専任・プレーなし／参加費無料</p>')
+      + '<p class="duty-note"'+(draft==='play'?' hidden':'')+'>担当専任・プレーなし／参加費無料</p>'
       + '<button type="button" class="duty-submit" data-practice-book="'+pid+'"'+disabled+'>'
       + (state.busy && state.pendingPractice===p.id ? '処理中…' : '申し込む')+'</button>';
   }
@@ -300,7 +300,7 @@ function boot(){
     });
 }
 
-var APP_VERSION = '2026.12.03 日別申込 v2';
+var APP_VERSION = '2026.12.03 日別申込 v3';
 var FEW_LEFT_THRESHOLD = 3; // 残り数名バッジのしきい値（自分が入れる枠が3以下なら「残り数名」）
 
 var SES = { am:{ label:'朝の部', note:'平日 9:00-12:00', kicker:'MORNING SESSION' },
@@ -1148,12 +1148,13 @@ function cancelTrial(){
 
 /* ---------------- 日付ごとの申込 ---------------- */
 q('root').addEventListener('change',function(e){
-  var pid=e.target.getAttribute('data-duty-select');
+  var select=e.target;
+  var pid=select.getAttribute('data-duty-select');
   if (!pid) return;
-  practiceDutyDraft[pid]=e.target.value;
-  render();
-  var select=[].find.call(q('root').querySelectorAll('[data-duty-select]'),function(el){return el.getAttribute('data-duty-select')===pid;});
-  if(select) select.focus({preventScroll:true});
+  practiceDutyDraft[pid]=select.value;
+  // Keep the native picker mounted when the user confirms a selection.
+  var note=select.closest('.duty-editor').querySelector('.duty-note');
+  note.hidden=select.value==='play';
 });
 q('root').addEventListener('click',function(e){
   var btn=e.target.closest('[data-practice-book],[data-practice-cancel]');

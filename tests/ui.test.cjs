@@ -1,6 +1,6 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs'),vm=require('node:vm');
 const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
-function harness(){const elements={};function el(id){return elements[id]??={innerHTML:'',textContent:'',style:{},classList:{add(){},remove(){}},addEventListener(){}};}const document={getElementById:el,querySelectorAll(){return [];}};const c=vm.createContext({document,window:{scrollTo(){}},location:{search:''},URLSearchParams,console,setTimeout,clearTimeout,setInterval,clearInterval});vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1].replace('\nboot();',''),c);c.state.practices=Array.from({length:6},(_,i)=>({id:'d'+i,monthKey:'2026-09',date:'9/'+(i+1),time:'19:00-22:00',place:'検証用体育館',session:i===5?'am':'pm',capacity:2,capTrial:1}));c.state.roster=c.state.practices.map(p=>({id:p.id,members:['サンプル'],membersWait:[],trials:[],capMembers:2}));Object.assign(c.state,{fresh:true,hasProfile:true,session:'pm',mode:'',monthlyLimit:4,mine:[{practiceId:'d0',status:'confirmed'}],selected:{d0:true},myRemaining:{},myGuests:[],guests:[],expanded:{}});return {c,el};}
+function harness(){const elements={},listeners={};function el(id){return elements[id]??={innerHTML:'',textContent:'',style:{},classList:{add(){},remove(){}},addEventListener(type,listener){listeners[id+":"+type]=listener;}};}const document={getElementById:el,querySelectorAll(){return [];}};const c=vm.createContext({document,window:{scrollTo(){}},location:{search:''},URLSearchParams,console,setTimeout,clearTimeout,setInterval,clearInterval});vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1].replace('\nboot();',''),c);c.state.practices=Array.from({length:6},(_,i)=>({id:'d'+i,monthKey:'2026-09',date:'9/'+(i+1),time:'19:00-22:00',place:'検証用体育館',session:i===5?'am':'pm',capacity:2,capTrial:1}));c.state.roster=c.state.practices.map(p=>({id:p.id,members:['サンプル'],membersWait:[],trials:[],capMembers:2}));Object.assign(c.state,{fresh:true,hasProfile:true,session:'pm',mode:'',monthlyLimit:4,mine:[{practiceId:'d0',status:'confirmed'}],selected:{d0:true},myRemaining:{},myGuests:[],guests:[],expanded:{}});return {c,el,listeners};}
 test('日付にチェックがなく、日付単位の申込と個別取消を表示する',()=>{
   const {c,el}=harness();
   c.render();
@@ -22,6 +22,29 @@ test('担当の空きだけ表示し、プレー参加を初期値にする',()=
   assert.match(body,/<select[^>]+><option value="play">プレー参加<\/option>/);
   assert.match(body,/審判役として参加/);
   assert.doesNotMatch(body,/撮影役として参加/);
+});
+test('参加方法を変更してもプルダウンを作り直さず同じ日付の注意書きだけ更新する',()=>{
+  const {c,el,listeners}=harness();
+  c.practiceDuties.d1={accepting:true};
+  c.render();
+  const originalHtml=el('root').innerHTML;
+  assert.match(originalHtml,/<p class="duty-note" hidden>/);
+  c.render=()=>assert.fail('選択確定時に画面を書き直してはいけない');
+  const note={hidden:true};
+  const select={
+    value:'photo',
+    getAttribute:()=> 'd1',
+    closest:()=>({querySelector:()=>note}),
+    focus:()=>assert.fail('プルダウンにフォーカスを戻してはいけない')
+  };
+  listeners['root:change']({target:select});
+  assert.equal(c.practiceDutyDraft.d1,'photo');
+  assert.equal(note.hidden,false);
+  select.value='play';
+  listeners['root:change']({target:select});
+  assert.equal(c.practiceDutyDraft.d1,'play');
+  assert.equal(note.hidden,true);
+  assert.equal(el('root').innerHTML,originalHtml);
 });
 test('プレーの申込と取消は選択した日だけを送信する',async()=>{
   const {c}=harness();
