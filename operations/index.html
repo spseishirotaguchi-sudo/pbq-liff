@@ -23,7 +23,7 @@ button.action,.filters button{min-height:44px;padding:8px 13px;background:var(--
 .reward-guide{margin-top:16px}.reward-guide h4{margin:0 0 7px;font-size:14px}.reward-guide ol{list-style:none;padding:0;border:1px solid var(--line);border-radius:5px;overflow:hidden}
 .reward-guide li{display:grid;grid-template-columns:39px minmax(0,1fr) auto;gap:7px;align-items:center;min-height:43px;padding:7px 9px;background:#fffefa;font-size:13px}.reward-guide li+li{border-top:1px solid var(--line)}.reward-guide li.reached{background:#f7f1ea}.reward-guide li.next-reward{background:#f9edf0}.reward-guide li.selected-reward{box-shadow:inset 3px 0 var(--red)}
 .reward-guide strong{white-space:nowrap;font-size:12px}.reward-guide .reward-tag{font-weight:750;color:var(--red);font-size:11px;white-space:nowrap}.reward-name{min-width:0;overflow-wrap:anywhere}.reward-phrase{white-space:nowrap}
-.recognition-fields{display:grid;gap:10px;margin-top:12px}@media(min-width:620px){.recognition-fields{grid-template-columns:1fr 1fr}}
+.attendance-card{padding-block:7px}.attendance-options{display:flex;flex-wrap:wrap;gap:5px 12px;padding:0 0 7px 8px}.attendance-options label{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:13px;color:var(--muted)}.attendance-options input{accent-color:#21634b}.attendance-options label:has(:checked){font-weight:700;color:#21634b}
 @media(max-width:380px){.top,main,.nav-inner{width:calc(100% - 22px)}.panel{padding:12px}.money,.caps{gap:6px}nav button{font-size:11px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 </head>
@@ -31,7 +31,7 @@ button.action,.filters button{min-height:44px;padding:8px 13px;background:var(--
 <header><div class="top"><span class="mark">p.b.q</span><h1>管理ページ</h1><span class="mode" id="mode">運営専用</span></div></header>
 <nav aria-label="管理メニュー"><div class="nav-inner" id="tabs">
 <button data-tab="attendance" aria-current="page">出欠</button><button data-tab="rewards">特典</button>
-<button data-tab="ranking">ランキング</button><button data-tab="capacity">定員</button>
+<button data-tab="ranking">ランキング</button><button data-tab="awards">年間表彰</button><button data-tab="capacity">定員</button>
 <button data-tab="finance">収支</button><button data-tab="preview">マイページ</button>
 </div></nav>
 <main><div id="status" class="status-line" role="status"></div><div id="view"></div></main>
@@ -47,10 +47,10 @@ const linePage = document.documentElement.dataset.pbqHost === 'line';
 const googlePage = typeof google !== 'undefined' && !!google.script?.run;
 const live = linePage || googlePage;
 const LIFF_ID = '2011314745-16BXRKX0';
-const API = 'https://script.google.com/macros/s/AKfycby4AtL4cTvMD0wjPvHgqTV7d0Y3eDv-bMh_EMauTzUJpppwfwG-V7Q80XnEURxV4WgUNQ/exec?pbqOps=1';
+const API = 'https://script.google.com/macros/s/AKfycbwFleZTrYMBT1ih-WcEpUvVc59dq8e2Bz5M1iLdVBoBB84FP_P--JQm55u2wytCww5-Kg/exec?pbqOps=1';
 let lineUser = '';
 const money = new Intl.NumberFormat('ja-JP');
-const state = {tab:'attendance',calendar:null,day:'',capacityDay:'',month:'',financeRow:'',search:'',delivered:false,level:1,journeyStage:null,busy:false};
+const state = {tab:'attendance',calendar:null,day:'',capacityDay:'',month:'',financeRow:'',search:'',delivered:false,level:1,journeyStage:null,awardYear:null,busy:false};
 const esc = value => String(value ?? '').replace(/[&<>"']/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const yen = amount => money.format(amount)+'円';
 const title = day => day.date.replaceAll('-','/')+' '+day.time+' '+day.title+(day.cancelled?'（中止）':'');
@@ -82,15 +82,23 @@ function empty(text){return '<p class="muted">'+text+'</p>';}
 function field(name,label,value,extra=''){return '<label>'+label+'<input name="'+name+'" type="number" inputmode="numeric" min="0" step="1" value="'+(value??'')+'" '+extra+'></label>';}
 function formValues(form){return Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v===''?null:Number(v)]));}
 
-function renderRecognition(roster,recognition){
-  const present=roster.filter(row=>row.checked);
-  const categories=[['energizer','今日の盛り上げ役'],['welcomer','初参加・一人参加の人への声かけ役']];
-  return '<section class="panel"><h3 class="panel-title">当日の記録</h3><p class="muted">出席者から各1人を選べます。</p>'+
-    '<div class="recognition-fields">'+categories.map(([role,label])=>'<label>'+label+'<select data-recognition="'+role+'" '+(present.length?'':'disabled')+'>'+
-      '<option value="">選出なし</option>'+present.map(row=>'<option value="'+esc(row.key)+'" '+(recognition[role]===row.key?'selected':'')+'>'+esc(row.name)+'</option>').join('')+
-      '</select></label>').join('')+'</div></section>';
+function attendanceRow(row,day,recognition){
+  const editable=day?.started && !day.cancelled;
+  const option=(label,attrs,checked)=>'<label><input type="checkbox" '+attrs+' '+(checked?'checked':'')+'>'+label+'</label>';
+  const details=[];
+  if(editable && row.checked && day.kind==='practice' && row.activity){
+    if(row.activity==='play') details.push(option('無料券使用','data-free-pass="'+esc(row.key)+'"',row.freePass));
+    if(row.earns){
+      for(const [role,label] of [['welcomer','声かけ役'],['energizer','盛り上げ役']]){
+        details.push(option(label,'data-recognition="'+role+'" data-person="'+esc(row.key)+'"',recognition?.[role]===row.key));
+      }
+    }
+  }
+  return '<li class="attendance-card"><label class="row"><input type="checkbox" data-mark="'+esc(row.key)+'" '
+    +(row.checked?'checked ':'')+(!editable||(!row.canCheck&&!row.checked)?'disabled':'')
+    +'><span>'+esc(row.name)+'<small>'+esc(row.label)+'</small></span></label>'
+    +(details.length?'<div class="attendance-options">'+details.join('')+'</div>':'')+'</li>';
 }
-
 function renderAttendance(data){
   const days = state.calendar.schedules;
   const roster = data?.roster || [];
@@ -100,10 +108,14 @@ function renderAttendance(data){
   view.innerHTML = heading('出欠管理','参加した人をタップすると保存されます。')+'<section class="panel"><label class="picker">開催日程<select data-select="day">'+options(days,state.day)+'</select></label>'+
     (day?.cancelled?empty('開催中止') : day && !day.started ? empty('開始後に出席を記録できます。') : '')+
     (day?.kind==='event' ? '<label>名前で検索<input id="person-search" type="search" placeholder="参加したメンバーの名前" value="'+esc(state.search)+'"></label>' : '')+
-    '<div class="summary"><span>出席 <strong>'+roster.filter(row=>row.checked).length+'人</strong></span></div><ol class="rows">'+
-    visible.map(row=>'<li><label class="row"><input type="checkbox" data-mark="'+esc(row.key)+'" '+(row.checked?'checked':'')+' '+(!day?.started||day?.cancelled?'disabled':'')+'><span>'+esc(row.name)+'<small>'+esc(row.label)+'</small></span></label></li>').join('')+'</ol>'+
-    (visible.length?'':empty(day?.kind==='event'?'名前を検索して出席をチェックしてください。':'参加確定者がいません。'))+'</section>'+
-    (day?.kind==='practice'&&day.started&&!day.cancelled&&data.recognition?renderRecognition(roster,data.recognition):'');
+    '<div class="summary"><span>出席 <strong>'+roster.filter(row=>row.checked).length+'人</strong></span>'+
+    (day?.kind==='practice' && roster.some(row=>row.activity)
+      ? '<span>支払対象 <strong>'+roster.filter(row=>row.checked && row.activity==='play' && !row.freePass).length+
+        '人</strong></span><span>無料券 <strong>'+roster.filter(row=>row.checked && row.freePass).length+'人</strong></span>' : '')+
+    '</div><ol class="rows">'+visible.map(row=>attendanceRow(row,day,data?.recognition)).join('')+'</ol>'+
+    (visible.length?'':empty(day?.kind==='event'?'名前を検索して出席をチェックしてください。':'参加確定者がいません。'))+
+    (day?.kind==='practice' && day.started && !day.cancelled && roster.some(row=>row.checked && row.earns && row.activity)
+      ? '<p class="muted">声かけ役・盛り上げ役は、出席者から各1人。別の人にチェックすると選び直せます。</p>' : '')+'</section>';
 }
 function renderRewards(data){
   const rewards = data.rewards;
@@ -117,6 +129,17 @@ function renderRanking(data){
   view.innerHTML = heading('ポイントランキング','メンバー・準メンバーの累計ポイント順。同点は同順位です。')+'<section class="panel"><ol class="rows">'+data.ranking.map(row=>
     '<li class="row"><strong class="rank-no">'+row.rank+'</strong><span>'+esc(row.name)+'<small>Lv.'+row.level+'</small></span><span class="row-end"><span class="num">'+money.format(row.points)+'</span> pt</span></li>').join('')+'</ol>'+
     (data.ranking.length?'':empty('対象メンバーがいません。'))+'</section>';
+}
+function renderAwards(data){
+  view.innerHTML=heading('年間表彰','開催日を基準に、1月から12月までのポイントで集計します。')+
+    '<section class="panel"><label class="picker">対象年<select data-select="awardYear">'+
+    data.years.map(year=>'<option value="'+year+'" '+(year===data.year?'selected':'')+'>'+year+'年</option>').join('')+
+    '</select></label><ol class="rows">'+data.awards.map(award=>
+      '<li class="row"><span><strong>'+esc(award.name)+'</strong><small>'+esc(award.basis)+'</small>'+
+      '<small>'+(award.candidates.length?award.candidates.map(esc).join('、'):'対象者なし')+
+      (award.candidates.length>1?'（同点）':'')+'</small></span>'+
+      (award.score===null?'':'<span class="row-end">'+money.format(award.score)+' pt</span>')+'</li>').join('')+
+    '</ol></section>';
 }
 function renderCapacity(data){
   const days = state.calendar.schedules.filter(day=>day.kind==='practice' && !day.cancelled && !day.started);
@@ -136,11 +159,13 @@ function renderFinance(data){
     '<div class="summary"><span>実参加 <strong>'+sum('players')+'人</strong></span><span>売上 <strong>'+yen(sum('sales'))+'</strong></span>'+
     '<span>経費 <strong>'+yen(costs)+'</strong></span><span>収支 <strong>'+yen(sum('sales')-costs)+'</strong></span></div></section>'+
     (item?'<section class="panel"><label class="picker">練習日<select data-select="financeRow">'+options(rows,item.key)+'</select></label>'+
-      '<div class="summary"><span>体育館代 <strong>'+(item.gym===null?'未入力':yen(item.gym))+'</strong></span><span>出席チェック <strong>'+(item.checked===null?'未入力':item.checked+'人')+'</strong></span></div>'+
+      '<div class="summary"><span>体育館代 <strong>'+(item.gym===null?'未入力':yen(item.gym))+'</strong></span><span>出席チェック <strong>'+(item.checked===null?'未入力':item.checked+'人')+'</strong></span>'+
+      (item.checkedPaid!=null?'<span>支払対象 <strong>'+item.checkedPaid+'人</strong></span><span>無料券 <strong>'+item.freePasses+'人</strong></span>':'')+'</div>'+
       (item.row && !item.cancelled ? '<form class="fields" id="finance-form"><div class="money">'+
         field('players','実参加人数（人）',item.players,item.future?'readonly':'')+field('timer','タイマー代（円）',item.timer)+
         field('other','その他代（円）',item.other)+field('car','レンタカー代（円）',item.car)+
-        '</div>'+(item.checked!==null&&!item.future?'<button type="button" class="action" id="copy-count">実参加人数にチェック数を入れる</button>':'')+
+        '</div>'+(item.checkedPlayers!=null&&!item.future?'<button type="button" class="action" id="copy-count">プレー出席数を実参加人数に入れる</button>':'')+
+        (item.freePasses>0?'<p class="muted">シートの売上は実参加人数を基に計算されます。無料券分の差し引きはこの欄では行いません。</p>':'')+
         '<button class="action save">収支を保存</button></form>':empty(item.cancelled?'開催中止':'シートへの日程反映待ち'))+
        '</section>':'<section class="panel">'+empty('この月の練習はありません。')+'</section>');
 }
@@ -187,7 +212,7 @@ function renderPreview(){
 }
 let current;
 function paint(){
-  const renderer = {attendance:renderAttendance,rewards:renderRewards,ranking:renderRanking,capacity:renderCapacity,finance:renderFinance,preview:renderPreview}[state.tab];
+  const renderer = {attendance:renderAttendance,rewards:renderRewards,ranking:renderRanking,awards:renderAwards,capacity:renderCapacity,finance:renderFinance,preview:renderPreview}[state.tab];
   renderer(current);
 }
 async function readTab(){
@@ -195,7 +220,7 @@ async function readTab(){
   if(state.tab==='preview') return paint();
   if(state.tab==='attendance' && !state.day) return renderAttendance(null);
   if(state.tab==='capacity' && !state.capacityDay) return renderCapacity(null);
-  const input = state.tab==='attendance'?{key:state.day}:state.tab==='capacity'?{key:state.capacityDay}:state.tab==='finance'?{month:state.month}:{};
+  const input = state.tab==='attendance'?{key:state.day}:state.tab==='capacity'?{key:state.capacityDay}:state.tab==='finance'?{month:state.month}:state.tab==='awards'?{year:state.awardYear}:{};
   current = await request(state.tab,input);
   paint();
 }
@@ -231,16 +256,8 @@ view.addEventListener('input',event=>{
 view.addEventListener('change',event=>{
   const target = event.target;
   const selection = target.dataset.select;
-  const recognition = target.dataset.recognition;
-  if (recognition) {
-    work(async()=>{
-      try {current=await request('recognition',{key:state.day,role:recognition,person:target.value});}
-      finally {paint();view.querySelector('[data-recognition="'+recognition+'"]')?.focus({preventScroll:true});}
-    },'保存中…','保存しました。');
-    return;
-  }
   if (selection) {
-    state[selection] = selection==='level' ? Number(target.value) : target.value;
+    state[selection] = ['level','awardYear'].includes(selection) ? Number(target.value) : target.value;
     if (selection==='level') state.journeyStage=null;
     if (selection==='day') state.search='';
     if (selection==='month') state.financeRow='';
@@ -248,12 +265,14 @@ view.addEventListener('change',event=>{
     else work(readTab);
     return;
   }
-  const {mark,reward} = target.dataset;
-  if (!mark && !reward) return;
+  const {mark,reward,freePass,recognition,person} = target.dataset;
+  if (!mark && !reward && !freePass && !recognition) return;
   const checked = target.checked;
+  const action = reward?'reward':mark?'mark':freePass?'freePass':'recognition';
+  const input = reward?{reward,checked}:{key:state.day,person:mark||freePass||person,role:recognition,checked};
   work(async()=>{
     try {
-      current = await (mark?request('mark',{key:state.day,person:mark,checked}):request('reward',{reward,checked}));
+      current = await request(action,input);
       paint();
     } catch(error) {target.checked=!checked;throw error;}
   },'保存中…','保存しました。');
@@ -273,7 +292,7 @@ view.addEventListener('click',event=>{
   }
   if (button.id==='copy-count') {
     const item=current.rows.find(row=>row.key===state.financeRow);
-    view.querySelector('[name="players"]').value=item.checked;
+    view.querySelector('[name="players"]').value=item.checkedPlayers;
   }
 });
 view.addEventListener('submit',event=>{
@@ -293,12 +312,14 @@ work(async()=>{
     if (!liff.isInClient() || !liff.isLoggedIn()) throw new Error('この管理ページは、公式LINEのリッチメニューから開いてください。');
     lineUser = liff.getDecodedIDToken()?.sub || '';
   }
-  state.calendar = await request('calendar');
+  const startup = await request('startup');
+  state.calendar = startup.calendar;
+  current = startup.attendance;
   const days = state.calendar.schedules;
-  state.day = (days.find(day=>day.date===state.calendar.today&&!day.cancelled) || days.findLast(day=>day.started&&!day.cancelled) || days[0])?.key || '';
+  state.day = current?.day.key || '';
   state.capacityDay = days.find(day=>day.kind==='practice'&&!day.cancelled&&!day.started)?.key || '';
   state.month = state.calendar.today.slice(0,7);
-  await readTab();
+  renderAttendance(current);
 });
 </script>
 </body>
