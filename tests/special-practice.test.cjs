@@ -69,23 +69,13 @@ function front(limit=4){
   Object.assign(c.state,{hasProfile:true,fresh:true,session:'pm',monthlyLimit:limit,monthlySessionLimits:{am:null,pm:limit},accountTier:limit===2?'semi':'member'});
   c.state.practices=Object.values(server(rows()).catalog).map(x=>x.practice);return {c,el};
 }
-test('画面で通常4回＋特例は両順序で選択でき、通常5回目は拒否',()=>{
-  for(const ids of [['n0','n1','n2','n3','1119pm'],['1119pm','n0','n1','n2','n3']]){
-    const {c}=front();ids.forEach(id=>c.toggle(id));assert.equal(c.state.selected['1119pm'],true);assert.equal(c.monthlySelectedCount('2026-11','pm'),4);c.toggle('n4');assert.equal(c.state.selected.n4,undefined);
-  }
-});
-test('画面でも非表示・待機の特例は消費せず、非表示の通常票は数える',()=>{
-  const {c}=front();c.state.myMonthlyEntries=[{practiceId:'hidden-special',monthKey:'2026-11',session:'pm',visible:false,monthlyLimitExempt:true},...Array.from({length:4},(_,i)=>({practiceId:'hidden'+i,monthKey:'2026-11',session:'pm',visible:false}))];
-  c.toggle('1119pm');assert.equal(c.state.selected['1119pm'],true);assert.equal(c.monthlySelectedCount('2026-11','pm'),4);c.toggle('n0');assert.equal(c.state.selected.n0,undefined);
-});
-test('対象カードにだけ特例を明記し、選択解除・再選択でも通常回数を維持',()=>{
-  const {c,el}=front();['n0','n1','n2','n3','1119pm'].forEach(id=>c.toggle(id));
-  assert.equal((el('root').innerHTML.match(/特例：この日は月の回数制限に含みません/g)||[]).length,1);
-  c.toggle('1119pm');assert.equal(c.monthlySelectedCount('2026-11','pm'),4);c.toggle('1119pm');assert.equal(c.monthlySelectedCount('2026-11','pm'),4);
-});
-test('画面の準メンバー2回と運営・朝の無制限も維持',()=>{
-  const {c}=front(2);['1119pm','n0','n1','n2'].forEach(id=>c.toggle(id));assert.equal(c.monthlySelectedCount('2026-11','pm'),2);assert.equal(c.state.selected.n2,undefined);
-  c.state.unlimited=true;c.state.isAdmin=true;c.state.practices.forEach(p=>c.state.selected[p.id]=false);c.state.practices.forEach(p=>c.toggle(p.id));assert.equal(c.selectedCount(),6);
+test('画面では非表示の通常票を数え、非表示の特例は数えない',()=>{
+  const {c}=front();
+  c.state.myMonthlyEntries=[
+    {practiceId:'hidden-special',monthKey:'2026-11',session:'pm',visible:false,monthlyLimitExempt:true},
+    {practiceId:'hidden-normal',monthKey:'2026-11',session:'pm',visible:false}
+  ];
+  assert.equal(c.monthlySelectedCount('2026-11','pm'),1);
 });
 
 const november29 = (extra={}) => Object.assign(['1129pm','11/29(日)','20:00-22:00','西体育館',25,true,10,5,'夜の部',true,2026,'開催予定'],extra);
@@ -112,7 +102,8 @@ test('非表示・確定・待機の11/29も通常回数を消費しない',()=>
 });
 test('画面は11/29を追加しても通常4回のカウントを保ち、特例を明記',()=>{
   const {c,el}=front();c.state.practices.push(server([november29()]).catalog['1129pm'].practice);
-  ['n0','n1','n2','n3','1119pm','1129pm'].forEach(id=>c.toggle(id));
-  assert.equal(c.state.selected['1129pm'],true);assert.equal(c.monthlySelectedCount('2026-11','pm'),4);
+  c.state.mine=['n0','n1','n2','n3','1119pm','1129pm'].map(practiceId=>({practiceId,status:'confirmed'}));
+  c.render();
+  assert.equal(c.monthlySelectedCount('2026-11','pm'),4);
   assert.equal((el('root').innerHTML.match(/特例：この日は月の回数制限に含みません/g)||[]).length,2);
 });

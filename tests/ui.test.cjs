@@ -1,10 +1,53 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs'),vm=require('node:vm');
 const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
 function harness(){const elements={};function el(id){return elements[id]??={innerHTML:'',textContent:'',style:{},classList:{add(){},remove(){}},addEventListener(){}};}const document={getElementById:el,querySelectorAll(){return [];}};const c=vm.createContext({document,window:{scrollTo(){}},location:{search:''},URLSearchParams,console,setTimeout,clearTimeout,setInterval,clearInterval});vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1].replace('\nboot();',''),c);c.state.practices=Array.from({length:6},(_,i)=>({id:'d'+i,monthKey:'2026-09',date:'9/'+(i+1),time:'19:00-22:00',place:'検証用体育館',session:i===5?'am':'pm',capacity:2,capTrial:1}));c.state.roster=c.state.practices.map(p=>({id:p.id,members:['サンプル'],membersWait:[],trials:[],capMembers:2}));Object.assign(c.state,{fresh:true,hasProfile:true,session:'pm',mode:'',monthlyLimit:4,mine:[{practiceId:'d0',status:'confirmed'}],selected:{d0:true},myRemaining:{},myGuests:[],guests:[],expanded:{}});return {c,el};}
-test('選択の追加は未送信と表示し、登録済みデータを変更しない',()=>{const {c,el}=harness();c.toggle('d1');assert.equal(c.state.mine.length,1);assert.match(el('root').innerHTML,/追加予定・未送信/);assert.match(el('selection-summary').innerHTML,/追加 1日・取消 0日/);});
-test('登録済み日を外すと取消予定を表示し、戻すと未送信取消が消える',()=>{const {c,el}=harness();c.toggle('d0');assert.match(el('root').innerHTML,/取消予定・未送信/);assert.match(el('selection-summary').innerHTML,/取消 1日/);c.toggle('d0');assert.doesNotMatch(el('root').innerHTML,/取消予定・未送信/);});
-test('朝夜の選択数を分けて表示し、別の部の選択も保持',()=>{const {c,el}=harness();c.toggle('d5');assert.match(el('selection-summary').innerHTML,/朝 1日 \/ 夜 1日/);c.clearSession();c.pickSession('am');assert.equal(c.state.selected.d0,true);assert.equal(c.state.selected.d5,true);});
-test('月上限で5日目は選択されない',()=>{const {c,el}=harness();c.toggle('d1');c.toggle('d2');c.toggle('d3');c.toggle('d4');assert.equal(c.selectedInSession('pm'),4);assert.match(el('msg').innerHTML,/月に4回まで/);});
-test('最新データを取得するまでは送信を有効化しない',()=>{const {c,el}=harness();c.state.fresh=false;c.updateSubmitBtn();assert.equal(el('submitBtn').disabled,true);});
-test('日程は選択状態付きチェックボックスとして操作できる',()=>{const {c,el}=harness();c.render();assert.match(el('root').innerHTML,/role="checkbox" tabindex="0" aria-checked="true"/);assert.match(el('root').innerHTML,/aria-controls="rp-d0"/);});
+test('日付にチェックがなく、日付単位の申込と個別取消を表示する',()=>{
+  const {c,el}=harness();
+  c.render();
+  assert.match(el('root').innerHTML,/data-practice-book="d1"[^>]*>申し込む/);
+  assert.match(el('root').innerHTML,/data-practice-cancel="d0"/);
+  assert.doesNotMatch(el('root').innerHTML,/role="checkbox"|この内容で送信/);
+  assert.doesNotMatch(html,/id="submitBtn"/);
+});
+test('最新データを取得するまでは日付の申込を有効化しない',()=>{
+  const {c,el}=harness();
+  c.state.fresh=false;
+  c.render();
+  assert.match(el('root').innerHTML,/data-practice-book="d1" disabled/);
+});
+test('担当の空きだけ表示し、プレー参加を初期値にする',()=>{
+  const {c}=harness();
+  c.practiceDuties.d1={accepting:true,photo:'撮影担当'};
+  const body=c.practiceBookingEditor_(c.state.practices[1],null);
+  assert.match(body,/<select[^>]+><option value="play">プレー参加<\/option>/);
+  assert.match(body,/審判役として参加/);
+  assert.doesNotMatch(body,/撮影役として参加/);
+});
+test('プレーの申込と取消は選択した日だけを送信する',async()=>{
+  const {c}=harness();
+  c.state.userId='self'; c.state.idToken='test'; c.window.confirm=()=>true;
+  c.loadAll=async()=>{c.state.fresh=true;};
+  const sent=[];
+  c.apiPost=async body=>{sent.push(body);return {ok:true,results:[{practiceId:body.practiceId,status:'waitlist'}]};};
+  await c.submitPracticeBooking_('d1',false);
+  assert.equal(c.state.practiceFeedback.message,'キャンセル待ちを受け付けました。');
+  await c.submitPracticeBooking_('d0',true);
+  assert.deepEqual(sent.map(b=>[b.action,b.operation,b.practiceId]),[
+    ['submit_practice','book','d1'],['submit_practice','cancel','d0']
+  ]);
+  assert.ok(sent.every(b=>!('practiceIds' in b)));
+  assert.equal(c.state.mine[0].practiceId,'d0');
+});
+test('担当も日付の申込ボタンから保存し、押し直しで二重送信しない',async()=>{
+  const {c}=harness();
+  c.state.userId='self'; c.state.idToken='test';
+  c.practiceDuties.d1={accepting:true}; c.practiceDutyDraft.d1='referee';
+  c.loadAll=async()=>{};
+  const sent=[];
+  c.apiPost=async body=>{sent.push(body);return {ok:true,message:'審判役で参加確定しました。'};};
+  const pending=c.submitPracticeBooking_('d1',false);
+  assert.equal(c.submitPracticeBooking_('d1',false),undefined);
+  await pending;
+  assert.deepEqual(sent.map(b=>[b.action,b.practiceId,b.role]),[['save_practice_duty','d1','referee']]);
+});
 test('体験入口はメンバーの月4回案内を表示しない',()=>{const {c,el}=harness();c.state.mode='trial';c.state.session=null;c.render();assert.match(el('root').innerHTML,/体験は1日/);assert.doesNotMatch(el('root').innerHTML,/月4回/);});
