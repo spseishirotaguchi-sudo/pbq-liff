@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="ja" data-pbq-host="line">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>p.b.q｜管理ページ</title>
+<style>
+:root{--paper:#efede7;--surface:#fffefa;--ink:#1d1b19;--muted:#645c54;--line:#d9d2c9;--red:#a51f3b;--green:#235c43;--good:#e7f4eb;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",sans-serif;color:var(--ink);background:var(--paper)}
+*{box-sizing:border-box}h1,h2,p,ol{margin:0}button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:disabled{cursor:default;opacity:.58}a{color:inherit}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+header{background:var(--surface);border-top:4px solid var(--red);border-bottom:1px solid var(--line)}.top,main,.nav-inner{width:min(calc(100% - 30px),820px);margin:auto}.top{display:flex;align-items:center;gap:15px;min-height:64px}.mark{font:bold italic 31px/1 Georgia,serif;letter-spacing:-.07em}.top h1{font-size:16px}.mode{margin-left:auto;font-size:12px;color:var(--muted)}
+nav{border-bottom:1px solid var(--line)}.nav-inner{display:grid;grid-template-columns:1fr 1fr 1.4fr 1fr 1fr 1.4fr}nav button{font-size:clamp(11px,2.5vw,14px);font-weight:750;background:none;border:0;border-bottom:3px solid transparent;min-height:49px;padding:3px 0;white-space:nowrap}nav button[aria-current]{color:var(--red);border-color:var(--red)}
+main{padding:23px 0 56px}h2{font-size:22px;line-height:1.25}section+section{margin-top:14px}.desc,.muted{color:var(--muted);font-size:13px}.desc{margin:5px 0 15px}.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:15px}.panel-title{margin-bottom:8px;font-size:17px}.fields{display:grid;gap:10px}label{display:grid;gap:4px;font-size:13px;font-weight:700;min-width:0}select,input{width:100%;min-height:44px;padding:8px;border:1px solid #91877a;border-radius:5px;background:#fff}input[type=checkbox]{width:21px;height:21px;min-height:0;margin:0;accent-color:var(--green);flex:none}fieldset{border:0;padding:0;margin:0;min-width:0}
+.picker{margin-bottom:12px}.status-line{margin:5px 0 8px;font-size:13px;font-weight:650;color:var(--green)}.status-line:empty{display:none}.status-line.error{color:var(--red)}.summary{display:flex;gap:9px;flex-wrap:wrap;margin:10px 0}.summary span{padding:4px 8px;border-radius:4px;background:var(--paper);font-size:12px;color:var(--muted)}.summary strong{color:var(--ink);font-variant-numeric:tabular-nums}
+.rows{list-style:none;padding:0}.rows>li{border-bottom:1px solid var(--line)}.rows>li:first-child{border-top:1px solid var(--line)}.row{display:flex;align-items:center;gap:10px;min-height:49px;padding:5px 4px;font-weight:650;overflow-wrap:anywhere}.row small{display:block;font-size:12px;color:var(--muted);font-weight:500}.row-end{margin-left:auto;text-align:right;flex-shrink:0}.row:has(:checked){background:var(--good)}.row input[disabled]{opacity:.45}.rank-no{width:29px;text-align:center;font-weight:750;color:var(--red);flex:none}.num{font-weight:800;font-variant-numeric:tabular-nums}
+button.action,.filters button{min-height:44px;padding:8px 13px;background:var(--surface);border:1px solid var(--line);border-radius:5px;font-weight:750}.save{background:var(--red)!important;color:#fff;border-color:var(--red)!important;justify-self:start}.filters{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}.filters button[aria-pressed=true]{color:var(--red);border-color:var(--red)}.money,.caps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.money{grid-template-columns:repeat(2,minmax(0,1fr))}.money-note{font-size:12px;color:var(--muted)}.month{max-width:230px}
+.level-card{--a:#75162d;--b:#a12140;--trim:#ffd7db;position:relative;isolation:isolate;overflow:hidden;border-radius:10px;color:white;background:linear-gradient(135deg,var(--a),var(--b));padding:21px 20px 19px;min-height:255px;border:1px solid #fff4}.level-card[data-grade="1"]{--a:#591326;--b:#851b36;--trim:#f5abbc}.level-card[data-grade="2"]{--a:#442b26;--b:#75392d;--trim:#ffd0a3}.level-card[data-grade="3"]{--a:#17373f;--b:#24545c;--trim:#b9e9e1}.level-card[data-grade="4"]{--a:#262b35;--b:#474f63;--trim:#e6eaf6}.level-card[data-grade="5"]{--a:#291e3f;--b:#543864;--trim:#ead3ff}.level-card[data-grade="6"]{--a:#281c11;--b:#58411e;--trim:#ffe1a4;border:2px solid #bda363}
+.court{position:absolute;z-index:-1;right:-44px;top:18px;width:220px;height:220px;border:1px solid var(--trim);border-radius:50%;opacity:.56;transform:rotate(-27deg)}.court:before,.court:after{content:'';position:absolute;border:inherit}.court:before{inset:0 28%;border-radius:50%}.court:after{left:0;right:0;top:50%}.level-card[data-grade]:not([data-grade="0"]) .court{box-shadow:0 0 0 12px #ffffff19}.level-card[data-grade="6"] .court{box-shadow:0 0 0 11px #ffffff20,0 0 0 23px #ffffff13}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.card-head small{font-weight:750;color:var(--trim);letter-spacing:.08em}.lv{margin:12px 0 5px;font-size:22px;line-height:1;font-weight:750}.lv strong{font-size:78px;letter-spacing:-.08em;font-variant-numeric:tabular-nums;margin-left:5px}.ink-label{font-size:13px;color:var(--trim)}progress{display:block;width:min(100%,390px);height:8px;accent-color:var(--trim);margin-top:6px}.card-opts{margin-top:12px}.tag{border:1px solid var(--trim);display:inline-block;border-radius:3px;padding:4px 8px;color:var(--trim);font-weight:750}
+.journey-head{display:grid;gap:4px}.journey-status{font-size:14px;color:var(--red);font-weight:750}.journey-next{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.stairs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:end;list-style:none;padding:0;margin:18px 0 16px;gap:3px}.stairs li{display:grid;grid-template-rows:1fr 25px;min-width:0;position:relative}.stair-step{position:relative;height:calc(17px + var(--rise) * 18px);border:1px solid #c8bab0;border-bottom:0;background:#e9e0d7;border-radius:3px 3px 0 0}.stair-step.done{background:#90213a;border-color:#90213a}.stair-step.current{background:#68162c;border-color:#68162c}.stair-step.next{border:1px dashed #a3626e;background:#f7edf0;border-bottom:0}.stair-level{display:grid;place-items:center;font-size:11px;font-weight:750;color:var(--muted);white-space:nowrap;border-top:1px solid #a29283}.stairs .active .stair-level{color:var(--red);font-weight:850}.stage-check{position:absolute;inset:auto 0 1px;text-align:center;color:#fff;font-weight:800;font-size:12px}.flag{position:absolute;right:15%;top:-23px;width:13px;height:23px;border-left:2px solid #7d5a22}.flag:before{content:'';position:absolute;top:0;left:0;border-left:13px solid #9b6926;border-top:4px solid transparent;border-bottom:4px solid transparent}
+.walker{position:absolute;bottom:100%;left:50%;width:19px;height:31px;transform:translateX(-53%);color:#341820}.walker i{position:absolute;display:block;background:currentColor;border-radius:4px}.walker i:nth-child(1){width:8px;height:8px;left:8px;top:0;border-radius:50%}.walker i:nth-child(2){width:3px;height:13px;left:9px;top:9px;transform:rotate(14deg)}.walker i:nth-child(3){width:13px;height:3px;left:5px;top:13px;transform:rotate(-25deg)}.walker i:nth-child(4){width:3px;height:14px;left:5px;bottom:0;transform:rotate(28deg)}.walker i:nth-child(5){width:3px;height:13px;left:12px;bottom:0;transform:rotate(-31deg)}
+.journey-detail{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:5px 10px;background:#f7f1ea;border-radius:5px;padding:9px 10px;font-size:13px}.journey-detail strong{color:var(--red);white-space:nowrap}.journey-detail span{overflow-wrap:anywhere}
+@media(max-width:380px){.top,main,.nav-inner{width:calc(100% - 22px)}.panel{padding:12px}.money,.caps{gap:6px}nav button{font-size:11px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header><div class="top"><span class="mark">p.b.q</span><h1>管理ページ</h1><span class="mode" id="mode">運営専用</span></div></header>
+<nav aria-label="管理メニュー"><div class="nav-inner" id="tabs">
+<button data-tab="attendance" aria-current="page">出欠</button><button data-tab="rewards">特典</button>
+<button data-tab="ranking">ランキング</button><button data-tab="capacity">定員</button>
+<button data-tab="finance">収支</button><button data-tab="preview">マイページ</button>
+</div></nav>
+<main><div id="status" class="status-line" role="status"></div><div id="view"></div></main>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+'use strict';
+const LEVELS = [0,10,30,50,70,100,130,160,190,220,270,320,370,420,470,540,610,680,750,820,920,1020,1120,1220,1320,1500,1700,1950,2200,2500];
+const GIFTS = [[5,'練習参加費1回無料券'],[10,'イベント参加費1,000円割引券'],[15,'ふくの湯 入浴1回分'],[20,'周年祭で表彰'],[25,'達成者食事会'],[30,'殿堂入り記念Tシャツ']];
+const view = document.querySelector('#view');
+const status = document.querySelector('#status');
+const linePage = document.documentElement.dataset.pbqHost === 'line';
+const googlePage = typeof google !== 'undefined' && !!google.script?.run;
+const live = linePage || googlePage;
+const LIFF_ID = '2011314745-16BXRKX0';
+const API = 'https://script.google.com/macros/s/AKfycbwFleZTrYMBT1ih-WcEpUvVc59dq8e2Bz5M1iLdVBoBB84FP_P--JQm55u2wytCww5-Kg/exec?pbqOps=1';
+let lineUser = '';
+const money = new Intl.NumberFormat('ja-JP');
+const state = {tab:'attendance',calendar:null,day:'',capacityDay:'',month:'',financeRow:'',search:'',delivered:false,level:1,busy:false};
+const esc = value => String(value ?? '').replace(/[&<>"']/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+const yen = amount => money.format(amount)+'円';
+const title = day => day.date.replaceAll('-','/')+' '+day.time+' '+day.title+(day.cancelled?'（中止）':'');
+const options = (days,key) => days.map(day => '<option value="'+esc(day.key)+'" '+(key===day.key?'selected':'')+'>'+esc(title(day))+'</option>').join('');
+async function request(action,input={}){
+  if (linePage) {
+    const idToken = liff.getIDToken();
+    if (!lineUser || !idToken) throw new Error('公式LINEのリッチメニューから開き直してください。');
+    const controller = new AbortController();
+    const timer = setTimeout(()=>controller.abort(),25000);
+    try {
+      const response = await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+        body:JSON.stringify({uid:lineUser,idToken,action,input}),credentials:'omit',cache:'no-store',signal:controller.signal});
+      const result = await response.json();
+      if (!result.ok) throw new Error(result.error || '管理ページを開き直してください。');
+      return result.result;
+    } catch (error) {
+      if (error instanceof TypeError || error instanceof SyntaxError || error.name==='AbortError')
+        throw new Error('通信を確認し、管理ページを開き直してください。');
+      throw error;
+    } finally {clearTimeout(timer);}
+  }
+  if (googlePage) return new Promise((resolve,reject) => google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).pbqOperations(action,input));
+  return demo(action,input);
+}
+function announce(message,error=false){status.textContent=message;status.classList.toggle('error',error);}
+function heading(name,help){return '<h2>'+name+'</h2><p class="desc">'+help+'</p>';}
+function empty(text){return '<p class="muted">'+text+'</p>';}
+function field(name,label,value,extra=''){return '<label>'+label+'<input name="'+name+'" type="number" inputmode="numeric" min="0" step="1" value="'+(value??'')+'" '+extra+'></label>';}
+function formValues(form){return Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v===''?null:Number(v)]));}
+
+function renderAttendance(data){
+  const days = state.calendar.schedules;
+  const roster = data?.roster || [];
+  const day = data?.day;
+  const list = roster.filter(row => row.checked || day?.kind!=='event' || !state.search || row.name.includes(state.search));
+  const visible = day?.kind==='event' && !state.search ? list.filter(row=>row.checked) : list;
+  view.innerHTML = heading('出欠管理','参加した人をタップすると保存されます。')+'<section class="panel"><label class="picker">開催日程<select data-select="day">'+options(days,state.day)+'</select></label>'+
+    (day?.cancelled?empty('開催中止') : day && !day.started ? empty('開始後に出席を記録できます。') : '')+
+    (day?.kind==='event' ? '<label>名前で検索<input id="person-search" type="search" placeholder="参加したメンバーの名前" value="'+esc(state.search)+'"></label>' : '')+
+    '<div class="summary"><span>出席 <strong>'+roster.filter(row=>row.checked).length+'人</strong></span></div><ol class="rows">'+
+    visible.map(row=>'<li><label class="row"><input type="checkbox" data-mark="'+esc(row.key)+'" '+(row.checked?'checked':'')+' '+(!day?.started||day?.cancelled?'disabled':'')+'><span>'+esc(row.name)+'<small>'+esc(row.label)+'</small></span></label></li>').join('')+'</ol>'+
+    (visible.length?'':empty(day?.kind==='event'?'名前を検索して出席をチェックしてください。':'参加確定者がいません。'))+'</section>';
+}
+function renderRewards(data){
+  const rewards = data.rewards;
+  const relevant = rewards.filter(item => item.checked===state.delivered);
+  view.innerHTML = heading('特典管理','受け渡し・表彰などが済んだらチェックします。')+'<section class="panel"><div class="filters">'+
+    [false,true].map(done=>'<button data-delivered="'+done+'" aria-pressed="'+(done===state.delivered)+'">'+(done?'対応済み':'未対応')+' '+rewards.filter(item=>item.checked===done).length+'件</button>').join('')+'</div><ol class="rows">'+
+    relevant.map(item=>'<li><label class="row"><input type="checkbox" data-reward="'+esc(item.key)+'" '+(item.checked?'checked':'')+'><span>'+esc(item.name)+'<small>Lv.'+item.level+'　'+esc(item.gift)+'</small>'+(item.checked?'<small>'+esc(item.when)+(item.reached?'':'　出欠訂正で現在は未到達')+'</small>':'')+'</span></label></li>').join('')+'</ol>'+
+    (relevant.length?'':empty(state.delivered?'対応済みの特典はありません。':'対応が必要な特典はありません。'))+'</section>';
+}
+function renderRanking(data){
+  view.innerHTML = heading('ポイントランキング','メンバー・準メンバーの累計ポイント順。同点は同順位です。')+'<section class="panel"><ol class="rows">'+data.ranking.map(row=>
+    '<li class="row"><strong class="rank-no">'+row.rank+'</strong><span>'+esc(row.name)+'<small>Lv.'+row.level+'</small></span><span class="row-end"><span class="num">'+money.format(row.points)+'</span> pt</span></li>').join('')+'</ol>'+
+    (data.ranking.length?'':empty('対象メンバーがいません。'))+'</section>';
+}
+function renderCapacity(data){
+  const days = state.calendar.schedules.filter(day=>day.kind==='practice' && !day.cancelled && !day.started);
+  view.innerHTML = heading('参加枠の調整','メンバー・準メンバー・体験の定員を調整できます。')+
+    '<section class="panel"><label class="picker">練習日<select data-select="capacityDay">'+options(days,state.capacityDay)+'</select></label>'+
+    (data?'<form id="cap-form" class="fields"><div class="caps">'+['メンバー','準メンバー','体験'].map((name,i)=>
+      field('cap'+i,name,data.values[i],'placeholder="既定値"')).join('')+'</div><p class="money-note">確定・回答待ち　メンバー '+data.used[0]+'人 ／ 準メンバー '+data.used[1]+'人 ／ 体験 '+data.used[2]+'人</p><button class="action save">定員を保存</button></form>':empty('これからの練習日がありません。'))+'</section>';
+}
+function renderFinance(data){
+  const rows = data.rows;
+  const item = rows.find(row=>row.key===state.financeRow) || rows.findLast(row=>!row.future) || rows[0];
+  state.financeRow = item?.key || '';
+  const sum = key => rows.reduce((total,row)=>total + (row[key]||0),0);
+  const costs = sum('gym')+sum('car')+sum('timer')+sum('other');
+  view.innerHTML = heading('出欠・収支','月ごとの集計と、練習ごとの実参加人数・経費を確認できます。')+
+    '<section class="panel"><label class="month">対象月<input type="month" data-select="month" value="'+esc(state.month)+'"></label>'+
+    '<div class="summary"><span>実参加 <strong>'+sum('players')+'人</strong></span><span>売上 <strong>'+yen(sum('sales'))+'</strong></span>'+
+    '<span>経費 <strong>'+yen(costs)+'</strong></span><span>収支 <strong>'+yen(sum('sales')-costs)+'</strong></span></div></section>'+
+    (item?'<section class="panel"><label class="picker">練習日<select data-select="financeRow">'+options(rows,item.key)+'</select></label>'+
+      '<div class="summary"><span>体育館代 <strong>'+(item.gym===null?'未入力':yen(item.gym))+'</strong></span><span>出席チェック <strong>'+(item.checked===null?'未入力':item.checked+'人')+'</strong></span></div>'+
+      (item.row && !item.cancelled ? '<form class="fields" id="finance-form"><div class="money">'+
+        field('players','実参加人数（人）',item.players,item.future?'readonly':'')+field('timer','タイマー代（円）',item.timer)+
+        field('other','その他代（円）',item.other)+field('car','レンタカー代（円）',item.car)+
+        '</div>'+(item.checked!==null&&!item.future?'<button type="button" class="action" id="copy-count">実参加人数にチェック数を入れる</button>':'')+
+        '<button class="action save">収支を保存</button></form>':empty(item.cancelled?'開催中止':'シートへの日程反映待ち'))+
+       '</section>':'<section class="panel">'+empty('この月の練習はありません。')+'</section>');
+}
+function rewardJourney(level,points){
+  const reached = GIFTS.findLast(([target])=>target<=level);
+  const next = GIFTS.find(([target])=>target>level);
+  const standing = reached?.[0] ?? 1;
+  const walker = '<span class="walker" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
+  const steps = [[1,'スタート'],...GIFTS];
+  return '<section class="panel card-opts" aria-labelledby="journey-title"><div class="journey-head">'+
+    '<h3 id="journey-title" class="panel-title">特典へのステップ</h3><p class="journey-status">'+
+    (reached?'Lv.'+reached[0]+' 達成！':'現在 Lv.'+level+' ・スタート')+'</p><p class="journey-next">'+
+    (next?'次の特典は Lv.'+next[0]+' ・あと '+money.format(LEVELS[next[0]-1]-points)+' pt':'Lv.30までの特典をすべて達成')+'</p></div>'+
+    '<ol class="stairs" aria-label="レベルと特典の到達状況">'+steps.map(([target,gift],index)=>{
+      const active=target===standing;
+      const status=active?'現在の段':target<=level?'達成済み':target===next?.[0]?'次の特典':'未到達';
+      const stepClass=active?'current':target<=level?'done':target===next?.[0]?'next':'';
+      return '<li class="'+(active?'active':'')+'" aria-label="Lv.'+target+' '+gift+' '+status+'" '+(active?'aria-current="step"':'')+'>'+ 
+        '<span class="stair-step '+stepClass+'" style="--rise:'+index+'" aria-hidden="true">'+(target===30?'<span class="flag"></span>':'')+
+        (active?walker:target<=level&&target>1?'<span class="stage-check">✓</span>':'')+'</span><span class="stair-level" aria-hidden="true">'+
+        (target===1?'開始':'Lv.'+target)+'</span></li>';
+    }).join('')+'</ol><div class="journey-detail">'+
+    (reached?'<strong>達成</strong><span>'+reached[1]+'</span>':'')+
+    (next?'<strong>次の特典</strong><span>'+next[1]+'</span>':'')+'</div></section>';
+}
+
+function renderPreview(){
+  const level = state.level;
+  const next = LEVELS[level];
+  const base = LEVELS[level-1];
+  const remaining = next===undefined ? 0 : Math.ceil((next-base)/2);
+  const points = next===undefined ? base : next-remaining;
+  const grade = Math.min(6,Math.floor(level/5));
+  view.innerHTML = heading('マイページの表示テスト','レベルを選ぶと、メンバーから見えるカードを試せます。')+
+    '<label class="picker">テストするレベル<select data-select="level">'+LEVELS.map((_,i)=>'<option value="'+(i+1)+'" '+(i+1===level?'selected':'')+'>Lv.'+(i+1)+'</option>').join('')+'</select></label>'+
+    '<section class="level-card" data-grade="'+grade+'"><div class="court" aria-hidden="true"></div><div class="card-head"><span class="mark">p.b.q</span><small>PLAYER CARD</small></div>'+
+    '<div class="lv">Lv.<strong>'+level+'</strong></div>'+
+    (next===undefined?'<span class="tag">p.b.q レジェンド　殿堂入り</span>':'<p class="ink-label">次のレベルまで あと '+remaining+' pt</p><progress value="'+(points-base)+'" max="'+(next-base)+'" aria-label="次のレベルまで"></progress>')+'</section>'+
+    rewardJourney(level,points);
+}
+let current;
+function paint(){
+  const renderer = {attendance:renderAttendance,rewards:renderRewards,ranking:renderRanking,capacity:renderCapacity,finance:renderFinance,preview:renderPreview}[state.tab];
+  renderer(current);
+}
+async function readTab(){
+  current = null;
+  if(state.tab==='preview') return paint();
+  if(state.tab==='attendance' && !state.day) return renderAttendance(null);
+  if(state.tab==='capacity' && !state.capacityDay) return renderCapacity(null);
+  const input = state.tab==='attendance'?{key:state.day}:state.tab==='capacity'?{key:state.capacityDay}:state.tab==='finance'?{month:state.month}:{};
+  current = await request(state.tab,input);
+  paint();
+}
+async function work(task,loading='読み込み中…',done=''){
+  if(state.busy) return;
+  state.busy=true;
+  announce(loading);
+  view.inert=true;
+  try {await task();announce(done);}
+  catch(error){announce(error.message || '処理できませんでした。画面を開き直してください。',true);}
+  finally{state.busy=false;view.inert=false;}
+}
+document.querySelector('#tabs').addEventListener('click',event=>{
+  const tab = event.target.dataset.tab;
+  if(!tab||state.busy||!state.calendar) return;
+  state.tab=tab;
+  for(const button of document.querySelectorAll('[data-tab]')) {
+    if(button.dataset.tab===tab) button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  }
+  view.innerHTML='';
+  work(readTab);
+});
+view.addEventListener('input',event=>{
+  if(event.target.id!=='person-search') return;
+  state.search=event.target.value;
+  const cursor=event.target.selectionStart;
+  paint();
+  const input=view.querySelector('#person-search');
+  input.focus();
+  if(cursor!==null) input.setSelectionRange(cursor,cursor);
+});
+view.addEventListener('change',event=>{
+  const target = event.target;
+  const selection = target.dataset.select;
+  if (selection) {
+    state[selection] = selection==='level' ? Number(target.value) : target.value;
+    if (selection==='day') state.search='';
+    if (selection==='month') state.financeRow='';
+    if (selection==='financeRow'||selection==='level') paint();
+    else work(readTab);
+    return;
+  }
+  const {mark,reward} = target.dataset;
+  if (!mark && !reward) return;
+  const checked = target.checked;
+  work(async()=>{
+    try {
+      current = await (mark?request('mark',{key:state.day,person:mark,checked}):request('reward',{reward,checked}));
+      paint();
+    } catch(error) {target.checked=!checked;throw error;}
+  },'保存中…','保存しました。');
+});
+view.addEventListener('click',event=>{
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.delivered!==undefined) {
+    state.delivered=button.dataset.delivered==='true';
+    paint();
+  }
+  if (button.id==='copy-count') {
+    const item=current.rows.find(row=>row.key===state.financeRow);
+    view.querySelector('[name="players"]').value=item.checked;
+  }
+});
+view.addEventListener('submit',event=>{
+  event.preventDefault();
+  const fields=formValues(event.target);
+  const caps=event.target.id==='cap-form';
+  const item=caps?null:current.rows.find(row=>row.key===state.financeRow);
+  const args=caps?{key:state.capacityDay,original:current.values,values:Object.values(fields)}:
+    {month:state.month,key:state.financeRow,original:Object.fromEntries(Object.keys(fields).map(key=>[key,item[key]])),values:fields};
+  work(async()=>{current=await request(caps?'saveCapacity':'saveFinance',args);paint();},'保存中…','保存しました。');
+});
+const mockDays = [
+  {key:'demo-practice',date:'2027-01-08',kind:'practice',title:'サンプル体育館',time:'9:00–12:00',started:true},
+  {key:'demo-event',date:'2027-01-08',kind:'event',title:'サンプル親睦会',time:'19:30–21:30',started:true},
+  {key:'demo-upcoming',date:'2027-01-12',kind:'practice',title:'サンプル体育館',time:'20:00–22:00',started:false},
+];
+const demoPeople = [{key:'a',name:'サンプルA',opening:60},{key:'b',name:'サンプルB',opening:210},{key:'c',name:'サンプルC',opening:460}];
+function demoLoad(){
+  try {const saved=localStorage.getItem('pbq-operations-demo-v1');if(saved) return JSON.parse(saved);} catch {}
+  return {present:{},delivered:{'b:5':'2027-01-04','c:5':'2027-01-04','c:10':'2027-01-05'},
+    caps:[22,2,4],finance:{players:null,timer:null,other:null,car:null}};
+}
+const sample = live ? null : demoLoad();
+function demo(action,input){
+  if(action==='calendar') return {today:'2027-01-08',schedules:mockDays};
+  const day=mockDays.find(row=>row.key===input.key);
+  if(action==='mark' && day?.started) sample.present[day.key+':'+input.person]=input.checked;
+  if(action==='reward') sample.delivered[input.reward]=input.checked?'2027-01-08':'';
+  if(action==='saveCapacity'){
+    if(input.values.some((value,index)=>!Number.isInteger(value)||value<Math.max(1,[15,2,3][index]))) throw new Error('定員は確定・回答待ちの人数以上にしてください。');
+    sample.caps=input.values;
+  }
+  if(action==='saveFinance') sample.finance=input.values;
+  try {localStorage.setItem('pbq-operations-demo-v1',JSON.stringify(sample));} catch {}
+  if(['mark','attendance'].includes(action)) return {day,roster:demoPeople.map((person,index)=>({...person,checked:!!sample.present[day.key+':'+person.key],
+    label:day.kind==='event'?'イベント参加':index===1?'準メンバー枠':'メンバー枠'}))};
+  if(['capacity','saveCapacity'].includes(action)) return {day,values:sample.caps,used:[15,2,3]};
+  if(['finance','saveFinance'].includes(action)) return {rows:input.month==='2027-01'?[{...mockDays[0],row:4,future:false,
+    gym:2520,sales:sample.finance.players===null?null:sample.finance.players*500,
+    checked:demoPeople.filter(person=>sample.present['demo-practice:'+person.key]).length||null,...sample.finance}]:[]};
+  const ranked=demoPeople.map(person=>{
+    const points=person.opening+(sample.present['demo-practice:'+person.key]?10:0)+(sample.present['demo-event:'+person.key]?60:0);
+    return {...person,points,level:LEVELS.reduce((lv,target,index)=>points>=target?index+1:lv,1)};
+  }).sort((a,b)=>b.points-a.points).map((person,index)=>({...person,rank:index+1}));
+  if(action==='ranking') return {ranking:ranked};
+  return {rewards:ranked.flatMap(person=>GIFTS.flatMap(([level,gift])=>{
+    const id=person.key+':'+level;
+    const when=sample.delivered[id];
+    const reached=person.level>=level;
+    return reached||when?[{key:id,name:person.name,level,gift,reached,checked:!!when,when}]:[];
+  }))};
+}
+if(!live) document.querySelector('#mode').textContent='確認用プレビュー';
+work(async()=>{
+  if (linePage) {
+    if (typeof liff==='undefined') throw new Error('LINEの読み込みに失敗しました。リッチメニューから開き直してください。');
+    await liff.init({liffId:LIFF_ID});
+    if (!liff.isInClient() || !liff.isLoggedIn()) throw new Error('この管理ページは、公式LINEのリッチメニューから開いてください。');
+    lineUser = liff.getDecodedIDToken()?.sub || '';
+  }
+  state.calendar = await request('calendar');
+  const days = state.calendar.schedules;
+  state.day = (days.find(day=>day.date===state.calendar.today&&!day.cancelled) || days.findLast(day=>day.started&&!day.cancelled) || days[0])?.key || '';
+  state.capacityDay = days.find(day=>day.kind==='practice'&&!day.cancelled&&!day.started)?.key || '';
+  state.month = state.calendar.today.slice(0,7);
+  await readTab();
+});
+</script>
+</body>
+</html>
