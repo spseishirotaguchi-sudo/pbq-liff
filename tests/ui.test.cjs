@@ -74,3 +74,33 @@ test('担当も日付の申込ボタンから保存し、押し直しで二重�
   assert.deepEqual(sent.map(b=>[b.action,b.practiceId,b.role]),[['save_practice_duty','d1','referee']]);
 });
 test('体験入口はメンバーの月4回案内を表示しない',()=>{const {c,el}=harness();c.state.mode='trial';c.state.session=null;c.render();assert.match(el('root').innerHTML,/体験は1日/);assert.doesNotMatch(el('root').innerHTML,/月4回/);});
+
+test('朝の部で空き確認が終わるまで参加方法を開けず、確認後に空き担当が並ぶ',async()=>{
+  const {c,el}=harness();
+  Object.assign(c.state,{session:'am',isMember:true,userId:'self',idToken:'test'});
+  let complete;
+  c.apiPost=()=>new Promise(resolve=>{complete=resolve;});
+  c.render();
+  const pending=c.refreshPracticeDuties_();
+  assert.match(el('root').innerHTML,/担当枠を確認中/);
+  assert.match(el('root').innerHTML,/data-duty-select="d5" disabled/);
+  complete({ok:true,slots:{d5:{open:true,accepting:true}}});
+  await pending;
+  assert.match(el('root').innerHTML,/data-duty-select="d5">/);
+  assert.match(el('root').innerHTML,/撮影役として参加/);
+  assert.match(el('root').innerHTML,/審判役として参加/);
+  assert.doesNotMatch(el('root').innerHTML,/担当枠を確認中/);
+});
+
+test('担当枠の取得に失敗したら再読み込みを表示し、プレー申込みは利用できる',async()=>{
+  const {c,el}=harness();
+  Object.assign(c.state,{session:'am',isMember:true,userId:'self',idToken:'test'});
+  c.apiPost=async()=>{throw new Error('network');};
+  await c.refreshPracticeDuties_();
+  assert.match(el('root').innerHTML,/担当枠を再読み込み/);
+  assert.match(el('root').innerHTML,/data-practice-book="d5">申し込む/);
+  c.apiPost=async()=>({ok:true,slots:{d5:{open:true,accepting:true,photo:'予約済み'}}});
+  await c.refreshPracticeDuties_();
+  assert.doesNotMatch(el('root').innerHTML,/担当枠を再読み込み|撮影役として参加/);
+  assert.match(el('root').innerHTML,/審判役として参加/);
+});

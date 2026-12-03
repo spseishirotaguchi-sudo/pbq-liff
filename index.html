@@ -43,18 +43,27 @@ var state = { userId:"", lineName:"", idToken:"",
 var refreshTimer = null;
 var practiceDuties = {}, practiceDutyDraft = {};
 var dutyLabels = {photo:'撮影役', referee:'審判役'};
-var dutyRead = 0;
+var dutyRead = 0, dutyAvailability = 'pending';
 function refreshPracticeDuties_(){
   if (!state.fresh || !state.isMember || state.mode==='trial' || state.mode==='profile' ||
       !state.idToken || state.busy) return;
   var uid=state.userId, serial=++dutyRead;
-  return apiPost({action:'practice_duties',lineUserId:uid,idToken:state.idToken}).then(function(data){
-    if (!data.ok || serial!==dutyRead || uid!==state.userId) return;
-    var next=data.slots || {};
-    if(JSON.stringify(next)===JSON.stringify(practiceDuties)) return;
-    practiceDuties=next;
+  if (dutyAvailability==='error') {
+    dutyAvailability='pending';
+    if (!state.adminView) render();
+  }
+  return apiPost({action:'practice_duties',lineUserId:uid,idToken:state.idToken},15000).then(function(data){
+    if (!data.ok || !data.slots) throw new Error('担当枠を取得できませんでした。');
+    if (serial!==dutyRead || uid!==state.userId) return;
+    var changed=dutyAvailability!=='ready' || JSON.stringify(data.slots)!==JSON.stringify(practiceDuties);
+    practiceDuties=data.slots;
+    dutyAvailability='ready';
+    if (changed && !state.busy && !state.adminView) render();
+  }).catch(function(){
+    if (serial!==dutyRead || uid!==state.userId || dutyAvailability==='ready') return;
+    dutyAvailability='error';
     if (!state.busy && !state.adminView) render();
-  }).catch(function(){ /* 通常投票は既存のAPI結果で表示を続ける。 */ });
+  });
 }
 function practiceBookingEditor_(p,mine){
   var slots=practiceDuties[p.id] || {};
@@ -67,7 +76,10 @@ function practiceBookingEditor_(p,mine){
     if (slots.mine) content='<p class="duty-own">参加確定　'+dutyLabels[slots.mine]+'・参加費無料</p>';
     if (mine || slots.open) content+='<button type="button" class="duty-cancel" data-practice-cancel="'+pid+'"'+disabled+'>申し込みを取り消す</button>';
   } else if (!state.votingPaused) {
-    content='<label class="duty-label">参加方法<select data-duty-select="'+pid+'"'+disabled+'><option value="play">プレー参加</option>'
+    var checking=state.isMember && dutyAvailability!=='ready' && !practiceDuties[p.id];
+    content='<label class="duty-label">参加方法'
+      + (checking && dutyAvailability==='pending' ? '（担当枠を確認中）' : '')
+      + '<select data-duty-select="'+pid+'"'+(checking?' disabled':disabled)+'><option value="play">プレー参加</option>'
       + available.map(function(role){return '<option value="'+role+'" '+(draft===role?'selected':'')+'>'+dutyLabels[role]+'として参加</option>';}).join('')
       + '</select></label>'
       + '<p class="duty-note"'+(draft==='play'?' hidden':'')+'>担当専任・プレーなし／参加費無料</p>'
@@ -258,12 +270,13 @@ function apiGet(params){
 /* 送信：保存は時間がかかることがあるので長めに待つ。
    JSON以外（404など＝処理結果が返ってこなかった）のときだけ1回やり直す。
    サーバー側は「最終状態を保存する」作りなので、やり直しても二重登録にはならない。 */
-function apiPost(body){
+function apiPost(body,timeoutMs){
+  timeoutMs=timeoutMs || 30000;
   var opts = function(){ return { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' },
                                   body: JSON.stringify(body) }; };
-  return fetchJson_(API, opts(), 30000).catch(function(e){
+  return fetchJson_(API, opts(), timeoutMs).catch(function(e){
     if (!e.busy || e.timeout) throw e;
-    return wait_(800).then(function(){ return fetchJson_(API, opts(), 30000); });
+    return wait_(800).then(function(){ return fetchJson_(API, opts(), timeoutMs); });
   });
 }
 function handleAuthFail(d){ if (d && d.relogin){ try{ liff.login(); }catch(e){} return true; } return false; }
@@ -300,7 +313,7 @@ function boot(){
     });
 }
 
-var APP_VERSION = '2026.12.03 日別申込 v3';
+var APP_VERSION = '2026.12.03 日別申込 v4';
 var FEW_LEFT_THRESHOLD = 3; // 残り数名バッジのしきい値（自分が入れる枠が3以下なら「残り数名」）
 
 var SES = { am:{ label:'朝の部', note:'平日 9:00-12:00', kicker:'MORNING SESSION' },
@@ -381,7 +394,7 @@ function paintSnapshot_(){
   var f = q('fresh'); if (f) f.textContent = '前回の内容を表示中・最新を読み込み中…';
 }
 function resetForOtherUser_(){
-  practiceDuties = {}; practiceDutyDraft = {}; dutyRead++;
+  practiceDuties = {}; practiceDutyDraft = {}; dutyRead++; dutyAvailability = 'pending';
   state.practices = []; state.roster = []; state.adminRoster = {}; state.mine = []; state.myGuests = []; state.myTrials = [];
   state.practiceFeedback = null; state.myRemaining = {}; state.myMonthlyEntries = []; state.monthlySessionLimits = {};
   state.canVote = true; state.hasProfile = true; state.isAdmin = false; state.isMember = false;
@@ -734,6 +747,10 @@ function render(){
   if (!inSes.length){
     q('root').innerHTML = html + '<div class="msg err">' + SES[state.session].label + 'は募集中の開催がありません。「部を変える」から選び直してください。</div>';
     return;
+  }
+  if (state.fresh && state.isMember && dutyAvailability==='error') {
+    html += '<div class="msg" role="status">担当枠を読み込めませんでした。プレー参加は申し込めます。 '
+      + '<button type="button" class="duty-cancel duty-retry" data-duty-retry>担当枠を再読み込み</button></div>';
   }
   inSes.forEach(function(p){
     var r = rosterFor(p.id) || { members:[], membersWait:[], trials:[], capMembers:p.capacity };
@@ -1157,6 +1174,7 @@ q('root').addEventListener('change',function(e){
   note.hidden=select.value==='play';
 });
 q('root').addEventListener('click',function(e){
+  if (e.target.closest('[data-duty-retry]')) { refreshPracticeDuties_(); return; }
   var btn=e.target.closest('[data-practice-book],[data-practice-cancel]');
   if (!btn) return;
   var pid=btn.getAttribute('data-practice-book') || btn.getAttribute('data-practice-cancel');
