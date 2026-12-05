@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>イベント参加申込｜p.b.q</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f4f0;color:#211c20;font:16px/1.65 system-ui,sans-serif}main{max-width:620px;margin:auto;padding:24px 16px 48px}header{border-left:4px solid #961530;padding-left:14px;margin-bottom:22px}header p,h1,h2,section p{margin:0}header p{color:#961530;font-weight:700}h1{font-size:25px}section{background:white;padding:18px;margin:12px 0;border:1px solid #dedad5;border-radius:12px}h2{font-size:20px}section p{margin:6px 0;overflow-wrap:anywhere}.description{white-space:pre-wrap}.state{font-size:14px;font-weight:700;color:#205d49}.action{display:block;width:100%;text-align:center;padding:11px;margin-top:12px;border:1px solid #205d49;border-radius:8px;font:inherit;font-weight:700;background:#205d49;color:white;text-decoration:none}.cancel{background:white;color:#205d49}.action:disabled{opacity:.55}
+</style>
+<main>
+<header><p>p.b.q</p><h1>イベント参加申込</h1></header>
+<p id="notice" role="status">LINEで本人確認中…</p>
+<div id="events"></div>
+</main>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+const endpoint='https://script.google.com/macros/s/AKfycbwFleZTrYMBT1ih-WcEpUvVc59dq8e2Bz5M1iLdVBoBB84FP_P--JQm55u2wytCww5-Kg/exec?pbqOps=1';
+const notice=document.querySelector('#notice'), list=document.querySelector('#events');
+async function request(action,id){
+  const idToken=liff.getIDToken(),uid=liff.getDecodedIDToken()?.sub;
+  if (!idToken || !uid) throw new Error('公式LINEから開き直してください。');
+  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,input:{id},idToken,uid})});
+  const data=await response.json();
+  if (!data.ok) throw new Error(data.error||'イベントを読み込めませんでした。');
+  return data.result;
+}
+function element(tag,text,style){
+  const node=document.createElement(tag);
+  node.textContent=text;
+  if (style) node.className=style;
+  return node;
+}
+function render(events){
+  list.replaceChildren();
+  if (!events.length) list.append(element('p','現在、掲載中のイベントはありません。'));
+  for (const event of events) {
+    const card=document.createElement('section');
+    const finish=event.date===event.endDate?event.end:event.endDate+' '+event.end;
+    const date=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'numeric',day:'numeric',weekday:'short'}).format(new Date(event.startAt));
+    card.append(element('h2',event.title),element('p',date+' '+event.start+'〜'+finish),element('p',event.place));
+    card.append(element('p',event.status+(event.applied?' ・申込済み':''),'state'));
+    if (event.description) card.append(element('p',event.description,'description'));
+    if (!event.url) card.append(element('p','参加申込 '+event.count+'名'));
+    if (event.url && event.status==='申込受付中') {
+      const link=element('a','申込フォームを開く','action');
+      link.href=event.url;
+      card.append(link);
+    } else if (!event.url && !event.cancelled && (event.status==='申込受付中'||(event.applied&&Date.parse(event.startAt)>Date.now()))) {
+      const button=element('button',event.applied?'参加を取り消す':'申し込む','action'+(event.applied?' cancel':''));
+      button.onclick=async()=>{
+        if (event.applied && !window.confirm('このイベントの参加を取り消しますか？')) return;
+        list.querySelectorAll('button').forEach(item=>item.disabled=true);
+        notice.textContent='処理中…';
+        try {
+          render(await request(event.applied?'eventCancel':'eventApply',event.id));
+          notice.textContent=event.applied?'参加を取り消しました。':'参加申込が完了しました。';
+        } catch(error) {
+          notice.textContent=error.message;
+          list.querySelectorAll('button').forEach(item=>item.disabled=false);
+        }
+      };
+      card.append(button);
+    }
+    list.append(card);
+  }
+}
+(async()=>{
+  try {
+    await liff.init({liffId:'2011314745-16BXRKX0'});
+    if (!liff.isInClient()||!liff.isLoggedIn()) throw new Error('公式LINEから開いてください。');
+    render(await request('eventList'));
+    notice.textContent='';
+  } catch(error){notice.textContent=error.message;}
+})();
+</script>
+</html>
