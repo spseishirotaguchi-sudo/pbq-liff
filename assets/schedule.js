@@ -117,6 +117,6 @@
       return;
     }
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !state.loading && Date.now() - state.lastLoaded > 300000) { monthCache.clear(); loadMonth(true); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !state.loading && Date.now() - state.lastLoaded > 300000) { monthCache.clear(); loadMonth(true, true); } });
   init();
 })();

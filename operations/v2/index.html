@@ -317,7 +317,7 @@ function paint(){
 }
 // Keep recent authorized responses in this open page only.
 const tabReads = new Map();
-const TAB_FRESH_MS = 20000;
+const TAB_FRESH_MS = 45000;
 function tabKey(action,input){return JSON.stringify([action,input]);}
 function rememberTab(action,input,data){
   tabReads.set(tabKey(action,input),{data,expires:Date.now()+TAB_FRESH_MS});
@@ -495,8 +495,6 @@ work(async()=>{
   state.month = state.calendar.today.slice(0,7);
   if(current) rememberTab('attendance',tabInput('attendance'),current);
   renderAttendance(current);
-  // Let the current view paint before reading the next likely tab.
-  setTimeout(()=>{if(state.tab==='attendance' && !document.hidden) fetchTab('awards',tabInput('awards')).catch(()=>{});},400);
 },'LINEで本人確認中…');
 </script>
 </body>

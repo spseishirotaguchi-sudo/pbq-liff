@@ -44,6 +44,7 @@ var state = { userId:"", lineName:"", idToken:"",
               accountTier:'', entryMode:'', profileCompleted:false, trialDraft:null, profileDraft:null,
               fresh:false };   // fresh=サーバーから最新を受け取ったか（それまで送信させない）
 var refreshTimer = null;
+var rosterRead = null, dutyRequestInFlight = null;
 var practiceDuties = {}, practiceDutyDraft = {};
 var dutyLabels = {photo:'撮影役', referee:'審判役'};
 var dutyRead = 0, dutyAvailability = 'pending';
@@ -69,7 +70,13 @@ function refreshPracticeDuties_(prefetched){
   });
 }
 function requestPracticeDuties_(){
-  return apiPost({action:'practice_duties',lineUserId:state.userId,idToken:state.idToken},15000);
+  var uid = state.userId;
+  if (dutyRequestInFlight && dutyRequestInFlight.uid === uid) return dutyRequestInFlight.promise;
+  var request = apiPost({action:'practice_duties',lineUserId:uid,idToken:state.idToken},15000).finally(function(){
+    if (dutyRequestInFlight && dutyRequestInFlight.promise === request) dutyRequestInFlight = null;
+  });
+  dutyRequestInFlight = {uid:uid,promise:request};
+  return request;
 }
 function practiceBookingEditor_(p,mine){
   var slots=practiceDuties[p.id] || {};
@@ -548,13 +555,15 @@ function renderAdmin(){
 }
 
 function silentRefresh(manual){
+  if (rosterRead) return rosterRead;
+  if (!manual && document.activeElement?.matches('[data-duty-select]')) { scheduleRefresh(); return; }
   if (state.busy || state.profileBusy || state.trialForm) return;
   // 入力中のアンケートを自動更新で描き直すと、回答が消えてしまう。
   if (state.mode === 'profile' || !state.hasProfile) return;
   if (state.mode === 'trial'){ if (!manual) scheduleRefresh(); return; }
   var rosterQuery = { api:'roster', idToken: state.idToken };
   if (state.isAdmin) rosterQuery.userId = state.userId;
-  apiGet(rosterQuery)
+  rosterRead = apiGet(rosterQuery)
     .then(function(d){
       if (d && d.ok && d.roster){
         state.roster = d.roster;
@@ -567,8 +576,10 @@ function silentRefresh(manual){
       if (state.session || manual) refreshPracticeDuties_();
       if (!manual) scheduleRefresh();
     })
-    .catch(function(){ markLive(false); if (!manual) scheduleRefresh(); });
+    .catch(function(){ markLive(false); if (!manual) scheduleRefresh(); })
+    .finally(function(){ rosterRead = null; });
   if (manual) scheduleRefresh();
+  return rosterRead;
 }
 function scheduleRefresh(){
   clearTimeout(refreshTimer);
