@@ -60,7 +60,11 @@ const state = {tab:'attendance',calendar:null,day:'',capacityDay:'',month:'',fin
 const esc = value => String(value ?? '').replace(/[&<>"']/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 const yen = amount => money.format(amount)+'円';
 const title = day => day.date.replaceAll('-','/')+' '+day.time+' '+day.title+(day.cancelled?'（中止）':'');
-const options = (days,key) => days.map(day => '<option value="'+esc(day.key)+'" '+(key===day.key?'selected':'')+'>'+esc(title(day))+'</option>').join('');
+const attendanceTitle = day => {
+  const session = day.kind==='practice' && /\d{4}(am|pm)$/i.exec(day.id)?.[1].toLowerCase();
+  return title({...day,time:({am:'朝の部',pm:'夜の部'})[session] || day.time});
+};
+const options = (days,key,label=title) => days.map(day => '<option value="'+esc(day.key)+'" '+(key===day.key?'selected':'')+'>'+esc(label(day))+'</option>').join('');
 const READ_ACTIONS = new Set(['startup','attendance','rewards','ranking','awards','capacity','finance']);
 const READ_BACKUP_DELAY = 2500;
 const REQUEST_TIMEOUT = 25000;
@@ -160,7 +164,7 @@ function renderAttendance(data){
   const editable = day?.started && !day.cancelled && data?.revision;
   const list = roster.filter(row => row.checked || day?.kind!=='event' || !state.search || row.name.includes(state.search));
   const visible = day?.kind==='event' && !state.search ? list.filter(row=>row.checked) : list;
-  view.innerHTML = heading('出欠管理','出席した人にチェックを入れ、全員分を確認してから「出欠を送信」を押してください。')+'<section class="panel"><label class="picker">開催日程<select data-select="day">'+options(days,state.day)+'</select></label>'+
+  view.innerHTML = heading('出欠管理','出席した人にチェックを入れ、全員分を確認してから「出欠を送信」を押してください。')+'<section class="panel"><label class="picker">開催日程<select data-select="day">'+options(days,state.day,attendanceTitle)+'</select></label>'+
     (day?.cancelled?empty('開催中止') : day && !day.started ? empty('開始後に出席を記録できます。') : '')+
     (day?.kind==='event' ? '<label>名前で検索<input id="person-search" type="search" placeholder="参加したメンバーの名前" value="'+esc(state.search)+'"></label>' : '')+
     '<div class="summary"><span>出席 <strong>'+roster.filter(row=>row.checked).length+'人</strong></span>'+
