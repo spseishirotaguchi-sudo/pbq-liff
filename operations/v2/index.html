@@ -238,7 +238,7 @@ function renderFinance(data){
         field('players','実参加人数（人）',item.players,item.future?'readonly':'')+field('timer','タイマー代（円）',item.timer)+
         field('other','その他代（円）',item.other)+field('car','レンタカー代（円）',item.car)+
         '</div>'+(item.checkedPlayers!=null&&!item.future?'<button type="button" class="action" id="copy-count">プレー出席数を実参加人数に入れる</button>':'')+
-        (item.freePasses>0?'<p class="muted">シートの売上は実参加人数を基に計算されます。無料券分の差し引きはこの欄では行いません。</p>':'')+
+        (item.freePasses>0?'<p class="muted">無料券を使った方も実参加人数に含め、売上からは無料券分を差し引きます。</p>':'')+
         '<button class="action save">収支を保存</button></form>':empty(item.cancelled?'開催中止':'シートへの日程反映待ち'))+
        '</section>':'<section class="panel">'+empty('この月の練習はありません。')+'</section>');
 }
