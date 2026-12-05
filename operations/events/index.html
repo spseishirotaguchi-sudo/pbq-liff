@@ -42,26 +42,18 @@ function render(events){
     const card=document.createElement('section');
     const finish=event.date===event.endDate?event.end:event.endDate+' '+event.end;
     const date=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'numeric',day:'numeric',weekday:'short'}).format(new Date(event.startAt));
-    card.append(element('h2',event.title),element('p','日時　'+date+' '+event.start+'〜'+finish),element('p','会場　'+event.place));
+    card.append(
+      element('h2',event.title),
+      element('p',event.status+(event.applied?' ・申込済み':''),'state'),
+      element('p','日時　'+date+' '+event.start+'〜'+finish),
+      element('p','会場　'+event.place)
+    );
     if (typeof event.fee === 'number') {
       const payment=event.fee>0?'（事前支払い・PayPayのみ）':'';
       card.append(element('p','参加費　'+event.fee.toLocaleString('ja-JP')+'円'+payment));
-      if(event.fee>0) {
-        card.append(
-          element('p','開催日の前日・当日のキャンセル料は参加費の100％です。'),
-          element('p','お申し込み後、公式LINEからお支払いのご案内をお送りします。')
-        );
-      }
     }
-    card.append(element('p',event.status+(event.applied?' ・申込済み':''),'state'));
-    if(event.applied && event.paidEvent) card.append(element('p',event.paid?'入金確認済み':'お支払いのご案内は公式LINEのトークをご確認ください。'));
     if (event.description) card.append(element('p',event.description,'description'));
-    const roster=document.createElement('details');
-    roster.append(element('summary','参加者一覧（'+event.count+'名）'));
-    const attendees=document.createElement('ol');
-    for(const name of event.attendees || []) attendees.append(element('li',name));
-    roster.append(attendees);
-    card.append(roster);
+    if(event.applied && event.paidEvent) card.append(element('p',event.paid?'入金確認済み':'お支払いのご案内は公式LINEのトークをご確認ください。'));
 
     async function submit(action,input){
       list.querySelectorAll('button').forEach(item=>item.disabled=true);
@@ -72,7 +64,9 @@ function render(events){
       } catch(error) {
         notice.textContent=error.message;
         notice.scrollIntoView({block:'nearest'});
-        list.querySelectorAll('button').forEach(item=>item.disabled=false);
+        list.querySelectorAll('button').forEach(item=>{
+          item.disabled=item.type==='submit' && !!item.form && !item.form.querySelector('input[type="checkbox"]').checked;
+        });
       }
     }
 
@@ -98,8 +92,16 @@ function render(events){
       agree.type='checkbox';
       agree.required=true;
       label.append(agree,document.createTextNode(' 参加条件を確認しました。'));
-      const confirm=element('button','この内容で申し込む','action');
-      form.append(element('h3','申込内容の確認'),element('p',event.title+'に参加する'));
+      const confirm=element('button','このイベントに申し込む','action');
+      confirm.disabled=true;
+      agree.addEventListener('change',()=>{ confirm.disabled=!agree.checked; });
+      form.append(element('h3','申込内容の確認'));
+      if(event.fee>0){
+        form.append(
+          element('p','開催日の前日・当日のキャンセル料は参加費の100％です。'),
+          element('p','お申し込み後、公式LINEからPayPayでのお支払いをご案内します。')
+        );
+      }
       form.append(label,confirm);
       open.onclick=()=>{
         form.hidden=!form.hidden;
@@ -112,6 +114,12 @@ function render(events){
       };
       card.append(open,form);
     }
+    const roster=document.createElement('details');
+    roster.append(element('summary','参加者一覧（'+event.count+'名）'));
+    const attendees=document.createElement('ol');
+    for(const name of event.attendees || []) attendees.append(element('li',name));
+    roster.append(attendees);
+    card.append(roster);
     list.append(card);
   }
 }
