@@ -90,9 +90,14 @@ function render(events){
       agree.required=true;
       label.append(agree,document.createTextNode(' 参加者一覧にLINEの表示名が掲載されることを確認しました。'));
       const confirm=element('button','この内容で申し込む','action');
-      form.append(element('h3','申込内容の確認'),element('p',event.title+'に参加する'));
+      form.append(
+        element('h3','申込内容の確認'),
+        element('p',event.title+'に参加する'),
+        element('p','日時　'+date+' '+event.start+'〜'+finish),
+        element('p','会場　'+event.place)
+      );
       if(event.fee>0){
-        form.append(element('p','参加費 '+event.fee.toLocaleString('ja-JP')+'円・事前支払いのみ'));
+        form.append(element('p','参加費 '+event.fee.toLocaleString('ja-JP')+'円（事前支払い・PayPayのみ）'));
         form.append(element('p','開催日の前日・当日のキャンセル料は参加費の100％です。'));
         form.append(element('p','支払い案内は申込後に公式LINEでお送りします。'));
         label.lastChild.textContent=' 参加条件と、参加者一覧にLINEの表示名が掲載されることを確認しました。';
