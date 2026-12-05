@@ -4,6 +4,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>イベント参加申込｜p.b.q</title>
+<link rel="preconnect" href="https://static.line-scdn.net" crossorigin>
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preload" href="https://static.line-scdn.net/liff/edge/2/sdk.js" as="script">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f4f0;color:#211c20;font:16px/1.65 system-ui,sans-serif}main{max-width:620px;margin:auto;padding:24px 16px 48px}header{border-left:4px solid #961530;padding-left:14px;margin-bottom:22px}header p,h1,h2,section p{margin:0}header p{color:#961530;font-weight:700}h1{font-size:25px}section{background:white;padding:18px;margin:12px 0;border:1px solid #dedad5;border-radius:12px}h2{font-size:20px}section p{margin:6px 0;overflow-wrap:anywhere}.description{white-space:pre-wrap}.state{font-size:14px;font-weight:700;color:#205d49}.action{display:block;width:100%;text-align:center;padding:11px;margin-top:12px;border:1px solid #205d49;border-radius:8px;font:inherit;font-weight:700;background:#205d49;color:white;text-decoration:none}.cancel{background:white;color:#205d49}.action:disabled{opacity:.55}
 details{margin-top:12px;border-top:1px solid #dedad5;padding-top:10px}
@@ -127,6 +131,7 @@ function render(events){
   try {
     await liff.init({liffId:'2011314745-16BXRKX0'});
     if (!liff.isInClient()||!liff.isLoggedIn()) throw new Error('公式LINEから開いてください。');
+    notice.textContent='イベントを読み込み中…';
     render(await request('eventList'));
     notice.textContent='';
   } catch(error){notice.textContent=error.message;}
