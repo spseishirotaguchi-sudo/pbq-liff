@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+<link rel="preconnect" href="https://static.line-scdn.net" crossorigin>
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>p.b.q 練習日</title>
@@ -44,7 +47,7 @@ var refreshTimer = null;
 var practiceDuties = {}, practiceDutyDraft = {};
 var dutyLabels = {photo:'撮影役', referee:'審判役'};
 var dutyRead = 0, dutyAvailability = 'pending';
-function refreshPracticeDuties_(){
+function refreshPracticeDuties_(prefetched){
   if (!state.fresh || !state.isMember || state.mode==='trial' || state.mode==='profile' ||
       !state.idToken || state.busy) return;
   var uid=state.userId, serial=++dutyRead;
@@ -52,8 +55,8 @@ function refreshPracticeDuties_(){
     dutyAvailability='pending';
     if (!state.adminView) render();
   }
-  return apiPost({action:'practice_duties',lineUserId:uid,idToken:state.idToken},15000).then(function(data){
-    if (!data.ok || !data.slots) throw new Error('担当枠を取得できませんでした。');
+  return (prefetched || requestPracticeDuties_()).then(function(data){
+    if (!data || !data.ok || !data.slots) throw new Error('担当枠を取得できませんでした。');
     if (serial!==dutyRead || uid!==state.userId) return;
     var changed=dutyAvailability!=='ready' || JSON.stringify(data.slots)!==JSON.stringify(practiceDuties);
     practiceDuties=data.slots;
@@ -64,6 +67,9 @@ function refreshPracticeDuties_(){
     dutyAvailability='error';
     if (!state.busy && !state.adminView) render();
   });
+}
+function requestPracticeDuties_(){
+  return apiPost({action:'practice_duties',lineUserId:state.userId,idToken:state.idToken},15000);
 }
 function practiceBookingEditor_(p,mine){
   var slots=practiceDuties[p.id] || {};
@@ -417,6 +423,8 @@ function loadAll(){
   state.loadFailed = false;
   // 初回アンケートは申込履歴や参加者一覧に依存させない。
   var profileOnly = !state.profileCompleted && (state.entryMode === 'profile' || !state.hasProfile);
+  var dutyRequest = !profileOnly && state.isMember && state.idToken && !state.busy
+    ? requestPracticeDuties_().catch(function(){ return null; }) : null;
   return apiGet({ api:profileOnly ? 'profile_bootstrap' : 'bootstrap', userId: state.userId, name: state.lineName, idToken: state.idToken })
     .then(function(d){
       if (!d.ok){ if (handleAuthFail(d)) return; state.loadFailed = true; markLive(false); showMsg('データ取得に失敗: ' + d.error, 'err'); return; }
@@ -443,7 +451,7 @@ function loadAll(){
       markLive(true);
       render();
       saveSnapshot();
-      refreshPracticeDuties_();
+      refreshPracticeDuties_(dutyRequest);
       scheduleRefresh();
     })
     .catch(function(e){ state.loadFailed = true; markLive(false); showMsg('つながりにくくなっています（' + (e && e.message ? e.message : e) + '）。\n少し待ってから「更新」を押すか、画面を閉じて開き直してください。', 'err'); scheduleRefresh(); });

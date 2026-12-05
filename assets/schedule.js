@@ -40,7 +40,12 @@
     const timer = controller ? setTimeout(() => controller.abort(), 25000) : null;
     try {
       const url = new URL(root.dataset.api); url.searchParams.set('action', 'schedule'); url.searchParams.set('month', state.month); url.searchParams.set('prefetch', '1');
-      const response = await fetch(url.href, { credentials: 'omit', redirect: 'follow', ...(controller ? { signal: controller.signal } : {}) });
+      const fetchOptions = { credentials: 'omit', redirect: 'follow', ...(controller ? { signal: controller.signal } : {}) };
+      const response = await (location.hostname === 'pbq-liff.pages.dev' && !force
+        ? fetch('/api/schedule?month='+encodeURIComponent(state.month), fetchOptions)
+            .catch(()=>null)
+            .then(result=>result?.ok ? result : fetch(url.href, fetchOptions))
+        : fetch(url.href, fetchOptions));
       if (!response.ok) throw new Error('接続が混み合っています。もう一度お試しください。');
       const data = await response.json();
       if (request !== state.request) return;
