@@ -25,6 +25,34 @@ form label{display:block;margin-top:10px}
 <script>
 const endpoint='https://script.google.com/macros/s/AKfycbwFleZTrYMBT1ih-WcEpUvVc59dq8e2Bz5M1iLdVBoBB84FP_P--JQm55u2wytCww5-Kg/exec?pbqOps=1';
 const notice=document.querySelector('#notice'), list=document.querySelector('#events');
+const previewKey='pbq-event-preview-v1';
+async function eventPreviewAccess(){
+  const token=liff.getIDToken(), expires=Number(liff.getDecodedIDToken()?.exp)*1000;
+  if (!token || !(expires>Date.now()) || !window.crypto?.subtle) return null;
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('pbq-event-preview-v1|'+token));
+  const key=await crypto.subtle.importKey('raw',hash,'AES-GCM',false,['encrypt','decrypt']);
+  return {key,expires};
+}
+async function readEventPreview(access){
+  if(!access) return [];
+  const record=JSON.parse(localStorage.getItem(previewKey)||'null');
+  if(!record || !(record.expires>Date.now())) return [];
+  const text=await crypto.subtle.decrypt({name:'AES-GCM',iv:Uint8Array.from(record.iv)},access.key,Uint8Array.from(record.data));
+  const summary=JSON.parse(new TextDecoder().decode(text));
+  return summary.filter(event=>Date.parse(event.endAt)>Date.now());
+}
+async function saveEventPreview(access,events){
+  if(!access) return;
+  // Keep only a read-only summary from a successful authenticated response.
+  const summary=events.map(({title,date,endDate,start,end,startAt,endAt,place,fee})=>
+    ({title,date,endDate,start,end,startAt,endAt,place,fee}));
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},access.key,new TextEncoder().encode(JSON.stringify(summary)));
+  localStorage.setItem(previewKey,JSON.stringify({
+    expires:Math.min(access.expires,Date.now()+5*60*1000),iv:Array.from(iv),data:Array.from(new Uint8Array(data))
+  }));
+}
+
 async function request(action,input){
   const idToken=liff.getIDToken(),uid=liff.getDecodedIDToken()?.sub;
   if (!idToken || !uid) throw new Error('公式LINEから開き直してください。');
@@ -39,7 +67,7 @@ function element(tag,text,style){
   if (style) node.className=style;
   return node;
 }
-function render(events){
+function render(events, preview=false){
   list.replaceChildren();
   if (!events.length) list.append(element('p','現在、掲載中のイベントはありません。'));
   for (const event of events) {
@@ -48,13 +76,17 @@ function render(events){
     const date=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'numeric',day:'numeric',weekday:'short'}).format(new Date(event.startAt));
     card.append(
       element('h2',event.title),
-      element('p',event.status+(event.applied?' ・申込済み':''),'state'),
+      element('p',preview?'受付状況を確認中…':event.status+(event.applied?' ・申込済み':''),'state'),
       element('p','日時　'+date+' '+event.start+'〜'+finish),
       element('p','会場　'+event.place)
     );
     if (typeof event.fee === 'number') {
       const payment=event.fee>0?'（事前支払い・PayPayのみ）':'';
       card.append(element('p','参加費　'+event.fee.toLocaleString('ja-JP')+'円'+payment));
+    }
+    if(preview){
+      list.append(card);
+      continue;
     }
     if (event.description) card.append(element('p',event.description,'description'));
     if(event.applied && event.paidEvent) card.append(element('p',event.paid?'入金確認済み':'お支払いのご案内は公式LINEのトークをご確認ください。'));
@@ -132,9 +164,27 @@ function render(events){
     await liff.init({liffId:'2011314745-16BXRKX0'});
     if (!liff.isInClient()||!liff.isLoggedIn()) throw new Error('公式LINEから開いてください。');
     notice.textContent='イベントを読み込み中…';
-    render(await request('eventList'));
-    notice.textContent='';
-  } catch(error){notice.textContent=error.message;}
+    let loaded=false;
+    const latest=request('eventList');
+    const access=eventPreviewAccess().catch(()=>null);
+    access.then(readEventPreview).then(events=>{
+      if(!loaded && events.length){
+        render(events,true);
+        notice.textContent='最新の受付状況を確認中…';
+      }
+    }).catch(()=>{});
+    try {
+      const events=await latest;
+      render(events);
+      notice.textContent='';
+      access.then(key=>saveEventPreview(key,events)).catch(()=>{});
+    } finally {
+      loaded=true;
+    }
+  } catch(error){
+    list.replaceChildren();
+    notice.textContent=error.message;
+  }
 })();
 </script>
 </html>
