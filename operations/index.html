@@ -30,6 +30,7 @@ button.action,.filters button{min-height:44px;padding:8px 13px;background:var(--
 .attendance-card{padding-block:7px}.attendance-options{display:flex;flex-wrap:wrap;gap:5px 12px;padding:0 0 7px 8px}.attendance-options label{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:13px;color:var(--muted)}.attendance-options input{accent-color:#21634b}.attendance-options label:has(:checked){font-weight:700;color:#21634b}
 .attendance-actions{display:grid;gap:8px;margin-top:14px}.attendance-actions button{min-height:44px;background:#21634b;color:white;border-color:#21634b}.attendance-actions p{margin:0}
 @media(max-width:380px){.top,main,.nav-inner{width:calc(100% - 22px)}.panel{padding:12px}.money,.caps{gap:6px}nav button{font-size:11px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+.feedback-controls{display:grid;gap:12px}.feedback-controls label{margin:0}.feedback-controls select{margin-top:5px}.feedback-card{padding:22px;margin:16px 0;border:1px solid #e0d8d3;border-left:4px solid #961530;border-radius:12px;background:#fff}.feedback-card header{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#743044;font-size:13px}.feedback-card blockquote{margin:14px 0 0;color:#251d20;font-size:clamp(17px,4.4vw,21px);line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere}.feedback-brand{font:italic 24px Georgia,serif;color:#961530}
 </style>
 </head>
 <body>
@@ -37,7 +38,7 @@ button.action,.filters button{min-height:44px;padding:8px 13px;background:var(--
 <nav aria-label="管理メニュー"><div class="nav-inner" id="tabs">
 <button data-tab="attendance" aria-current="page">出欠</button><button data-tab="rewards">特典</button>
 <button data-tab="ranking">ランキング</button><button data-tab="awards">年間表彰</button><button data-tab="capacity">定員</button>
-<button data-tab="finance">収支</button><button data-tab="preview">マイページ</button>
+<button data-tab="finance">収支</button><button data-tab="feedback">感想</button><button data-tab="preview">マイページ</button>
 </div></nav>
 <main><div id="status" class="status-line" role="status">LINEで本人確認中…</div><div id="view"></div></main>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -65,7 +66,7 @@ const attendanceTitle = day => {
   return title({...day,time:({am:'朝の部',pm:'夜の部'})[session] || day.time});
 };
 const options = (days,key,label=title) => days.map(day => '<option value="'+esc(day.key)+'" '+(key===day.key?'selected':'')+'>'+esc(label(day))+'</option>').join('');
-const READ_ACTIONS = new Set(['startup','attendance','rewards','ranking','awards','capacity','finance']);
+const READ_ACTIONS = new Set(['startup','attendance','rewards','ranking','awards','feedback','capacity','finance']);
 const READ_BACKUP_DELAY = 2500;
 const REQUEST_TIMEOUT = 25000;
 
@@ -190,6 +191,21 @@ function getAttendanceDraft(data){
   }
   return draft;
 }
+function renderFeedback(data){
+  const items=data.items || [];
+  const months=[...new Set([state.calendar.today.slice(0,7),...items.map(item=>item.month)])].sort().reverse();
+  const month=state.feedbackMonth || months[0];
+  const monthLabel=value=>value.slice(0,4)+'年'+Number(value.slice(5))+'月';
+  const shown=items.filter(item=>item.month===month && (!state.storyFeedback || item.share));
+  view.innerHTML=heading('メンバーの感想','ストーリー用表示では、匿名での紹介に同意した感想だけが表示されます。')+
+    '<section class="panel feedback-controls"><label>対象月<select data-select="feedbackMonth">'+
+    months.map(value=>'<option value="'+esc(value)+'" '+(value===month?'selected':'')+'>'+esc(monthLabel(value))+'</option>').join('')+
+    '</select></label><label><input type="checkbox" id="story-feedback" '+(state.storyFeedback?'checked':'')+
+    '> ストーリー用表示</label></section>'+
+    (shown.length?shown.map(item=>'<article class="feedback-card"><header><span class="feedback-brand">p.b.q</span><span>'+
+      esc(monthLabel(item.month))+(state.storyFeedback?'':item.share?' ・ 匿名紹介に同意済み':' ・ 運営のみ')+
+      '</span></header><blockquote>'+esc(item.text)+'</blockquote></article>').join(''):empty('この月に表示できる感想はまだありません。'));
+}
 function renderRewards(data){
   const rewards = data.rewards;
   const relevant = rewards.filter(item => item.checked===state.delivered);
@@ -285,7 +301,7 @@ function renderPreview(){
 }
 let current;
 function paint(){
-  const renderer = {attendance:renderAttendance,rewards:renderRewards,ranking:renderRanking,awards:renderAwards,capacity:renderCapacity,finance:renderFinance,preview:renderPreview}[state.tab];
+  const renderer = {attendance:renderAttendance,rewards:renderRewards,ranking:renderRanking,awards:renderAwards,capacity:renderCapacity,finance:renderFinance,feedback:renderFeedback,preview:renderPreview}[state.tab];
   renderer(current);
 }
 // Keep recent authorized responses in this open page only.
@@ -365,13 +381,14 @@ view.addEventListener('input',event=>{
 });
 view.addEventListener('change',event=>{
   const target = event.target;
+  if (target.id==='story-feedback') {state.storyFeedback=target.checked;paint();return;}
   const selection = target.dataset.select;
   if (selection) {
     state[selection] = ['level','awardYear'].includes(selection) ? Number(target.value) : target.value;
     if (selection==='level') state.journeyStage=null;
     if (selection==='day') state.search='';
     if (selection==='month') state.financeRow='';
-    if (selection==='financeRow'||selection==='level') paint();
+    if (selection==='financeRow'||selection==='level'||selection==='feedbackMonth') paint();
     else work(readTab);
     return;
   }
