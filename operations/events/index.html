@@ -92,12 +92,11 @@ function render(events){
       const agree=document.createElement('input');
       agree.type='checkbox';
       agree.required=true;
-      label.append(agree,document.createTextNode(' 参加者一覧にLINEの表示名が掲載されることを確認しました。'));
+      label.append(agree,document.createTextNode(' 参加条件を確認しました。'));
       const confirm=element('button','この内容で申し込む','action');
       form.append(element('h3','申込内容の確認'),element('p',event.title+'に参加する'));
       if(event.fee>0){
         form.append(element('p','支払い案内は申込後に公式LINEでお送りします。'));
-        label.lastChild.textContent=' 参加条件と、参加者一覧にLINEの表示名が掲載されることを確認しました。';
       }
       form.append(label,confirm);
       open.onclick=()=>{
