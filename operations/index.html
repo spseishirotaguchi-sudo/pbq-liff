@@ -297,7 +297,15 @@ function renderPreview(){
     '<section class="level-card" data-grade="'+grade+'"><div class="court" aria-hidden="true"></div><div class="card-head"><span class="mark">p.b.q</span><small>PLAYER CARD</small></div>'+
     '<div class="lv">Lv.<strong>'+level+'</strong></div>'+
     (level===MAX_LEVEL?'<span class="tag">p.b.q レジェンド　殿堂入り</span>':'')+'</section>'+
-    rewardJourney(level);
+    rewardJourney(level)+
+    '<section class="panel"><h2>p.b.qへの感想</h2>'+
+    '<p>送信は月1回まで。送信すると10ptが加算されます。</p>'+
+    '<p><strong>今月は未送信です</strong> <small>（表示例）</small></p>'+
+    '<label for="preview-feedback">感想</label>'+
+    '<textarea id="preview-feedback" rows="5" maxlength="600" placeholder="感想を入力" style="display:block;width:100%;margin:8px 0 12px;padding:12px;border-radius:8px;border:1px solid #91888c;font:inherit;resize:vertical"></textarea>'+
+    '<p class="muted">感想は、名前を伏せてp.b.qのInstagramストーリーで紹介する場合があります。</p>'+
+    '<button type="button" class="action save" disabled>感想を送信</button>'+
+    '<p class="muted">これは表示確認用です。</p></section>';
 }
 let current;
 function paint(){
