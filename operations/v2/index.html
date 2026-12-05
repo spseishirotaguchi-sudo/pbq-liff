@@ -28,6 +28,7 @@ button.action,.filters button{min-height:44px;padding:8px 13px;background:var(--
 .reward-guide li{display:grid;grid-template-columns:39px minmax(0,1fr) auto;gap:7px;align-items:center;min-height:43px;padding:7px 9px;background:#fffefa;font-size:13px}.reward-guide li+li{border-top:1px solid var(--line)}.reward-guide li.reached{background:#f7f1ea}.reward-guide li.next-reward{background:#f9edf0}.reward-guide li.selected-reward{box-shadow:inset 3px 0 var(--red)}
 .reward-guide strong{white-space:nowrap;font-size:12px}.reward-guide .reward-tag{font-weight:750;color:var(--red);font-size:11px;white-space:nowrap}.reward-name{min-width:0;overflow-wrap:anywhere}.reward-phrase{white-space:nowrap}
 .attendance-card{padding-block:7px}.attendance-options{display:flex;flex-wrap:wrap;gap:5px 12px;padding:0 0 7px 8px}.attendance-options label{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:13px;color:var(--muted)}.attendance-options input{accent-color:#21634b}.attendance-options label:has(:checked){font-weight:700;color:#21634b}
+.attendance-actions{display:grid;gap:8px;margin-top:14px}.attendance-actions button{min-height:44px;background:#21634b;color:white;border-color:#21634b}.attendance-actions p{margin:0}
 @media(max-width:380px){.top,main,.nav-inner{width:calc(100% - 22px)}.panel{padding:12px}.money,.caps{gap:6px}nav button{font-size:11px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 </head>
@@ -131,11 +132,13 @@ function empty(text){return '<p class="muted">'+text+'</p>';}
 function field(name,label,value,extra=''){return '<label>'+label+'<input name="'+name+'" type="number" inputmode="numeric" min="0" step="1" value="'+(value??'')+'" '+extra+'></label>';}
 function formValues(form){return Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v===''?null:Number(v)]));}
 
+const attendanceDrafts = new Map();
 function attendanceRow(row,day,recognition){
   const editable=day?.started && !day.cancelled;
-  const option=(label,attrs,checked)=>'<label><input type="checkbox" '+attrs+' '+(checked?'checked':'')+'>'+label+'</label>';
+  const option=(label,attrs,checked)=>'<label><input type="checkbox" '+attrs+' '+(checked?'checked ':'')+
+    (!editable||!row.checked?'disabled':'')+'>'+label+'</label>';
   const details=[];
-  if(editable && row.checked && day.kind==='practice' && row.activity){
+  if(day?.kind==='practice' && row.activity){
     if(row.activity==='play') details.push(option('無料券使用','data-free-pass="'+esc(row.key)+'"',row.freePass));
     if(row.earns){
       for(const [role,label] of [['welcomer','声かけ役'],['energizer','盛り上げ役']]){
@@ -150,21 +153,38 @@ function attendanceRow(row,day,recognition){
 }
 function renderAttendance(data){
   const days = state.calendar.schedules;
-  const roster = data?.roster || [];
   const day = data?.day;
+  const draft = attendanceDrafts.get(day?.key);
+  const roster = (data?.roster || []).map(row=>draft?{...row,checked:draft.present.has(row.key),freePass:draft.passes.has(row.key)}:row);
+  const recognition = draft?.recognition || data?.recognition;
+  const editable = day?.started && !day.cancelled && data?.revision;
   const list = roster.filter(row => row.checked || day?.kind!=='event' || !state.search || row.name.includes(state.search));
   const visible = day?.kind==='event' && !state.search ? list.filter(row=>row.checked) : list;
-  view.innerHTML = heading('出欠管理','参加した人をタップすると保存されます。')+'<section class="panel"><label class="picker">開催日程<select data-select="day">'+options(days,state.day)+'</select></label>'+
+  view.innerHTML = heading('出欠管理','出席した人にチェックを入れ、全員分を確認してから「出欠を送信」を押してください。')+'<section class="panel"><label class="picker">開催日程<select data-select="day">'+options(days,state.day)+'</select></label>'+
     (day?.cancelled?empty('開催中止') : day && !day.started ? empty('開始後に出席を記録できます。') : '')+
     (day?.kind==='event' ? '<label>名前で検索<input id="person-search" type="search" placeholder="参加したメンバーの名前" value="'+esc(state.search)+'"></label>' : '')+
     '<div class="summary"><span>出席 <strong>'+roster.filter(row=>row.checked).length+'人</strong></span>'+
     (day?.kind==='practice' && roster.some(row=>row.activity)
       ? '<span>支払対象 <strong>'+roster.filter(row=>row.checked && row.activity==='play' && !row.freePass).length+
         '人</strong></span><span>無料券 <strong>'+roster.filter(row=>row.checked && row.freePass).length+'人</strong></span>' : '')+
-    '</div><ol class="rows">'+visible.map(row=>attendanceRow(row,day,data?.recognition)).join('')+'</ol>'+
+    '</div><ol class="rows">'+visible.map(row=>attendanceRow(row,day,recognition)).join('')+'</ol>'+
     (visible.length?'':empty(day?.kind==='event'?'名前を検索して出席をチェックしてください。':'参加確定者がいません。'))+
     (day?.kind==='practice' && day.started && !day.cancelled && roster.some(row=>row.checked && row.earns && row.activity)
-      ? '<p class="muted">声かけ役・盛り上げ役は、出席者から各1人。別の人にチェックすると選び直せます。</p>' : '')+'</section>';
+      ? '<p class="muted">声かけ役・盛り上げ役は、出席したメンバーから各1人選べます。</p>' : '')+
+    (editable?'<div class="attendance-actions"><p class="muted">'+
+      (draft?'未送信の変更があります。':data.finalized?'出欠は送信済みです。':'出欠は未送信です。')+'</p>'+
+      (day.kind==='practice'?'<p class="muted">22時ごろの加入案内は、送信済みの出欠で出席になっている体験の方に届きます。</p>':'')+
+      '<button type="button" id="send-attendance">'+(data.finalized?'出欠を再送信':'出欠を送信')+'</button></div>':'')+'</section>';
+}
+
+function getAttendanceDraft(data){
+  let draft = attendanceDrafts.get(data.day.key);
+  if (!draft) {
+    draft={revision:data.revision,present:new Set(data.roster.filter(row=>row.checked).map(row=>row.key)),
+      passes:new Set(data.roster.filter(row=>row.freePass).map(row=>row.key)),recognition:{...data.recognition}};
+    attendanceDrafts.set(data.day.key,draft);
+  }
+  return draft;
 }
 function renderRewards(data){
   const rewards = data.rewards;
@@ -302,7 +322,12 @@ async function readTab(fresh=false){
 }
 refreshView.addEventListener('click',()=>{
   if(state.busy || !state.calendar || state.tab==='preview') return;
-  work(()=>readTab(true));
+  if(state.tab==='attendance' && attendanceDrafts.has(state.day) &&
+     !window.confirm('送信前のチェックを破棄して、最新の出欠を読み込みますか？')) return;
+  work(async()=>{
+    await readTab(true);
+    if(state.tab==='attendance' && attendanceDrafts.delete(state.day)) paint();
+  });
 });
 async function work(task,loading='読み込み中…',done=''){
   if(state.busy) return;
@@ -349,11 +374,26 @@ view.addEventListener('change',event=>{
   const {mark,reward,freePass,recognition,person} = target.dataset;
   if (!mark && !reward && !freePass && !recognition) return;
   const checked = target.checked;
-  const action = reward?'reward':mark?'mark':freePass?'freePass':'recognition';
-  const input = reward?{reward,checked}:{key:state.day,person:mark||freePass||person,role:recognition,checked};
+  if (!reward) {
+    if (!current.revision) return paint();
+    const draft = getAttendanceDraft(current);
+    if (mark && checked) draft.present.add(mark);
+    if (mark && !checked) {
+      draft.present.delete(mark);
+      draft.passes.delete(mark);
+      for (const role of Object.keys(draft.recognition)) {
+        if (draft.recognition[role]===mark) draft.recognition[role]='';
+      }
+    }
+    if (freePass && checked) draft.passes.add(freePass);
+    if (freePass && !checked) draft.passes.delete(freePass);
+    if (recognition) draft.recognition[recognition]=checked?person:'';
+    paint();
+    return;
+  }
   work(async()=>{
     try {
-      current = await request(action,input);
+      current = await request('reward',{reward,checked});
       tabReads.clear();
       rememberTab(state.tab,tabInput(state.tab),current);
       paint();
@@ -363,6 +403,19 @@ view.addEventListener('change',event=>{
 view.addEventListener('click',event=>{
   const button = event.target.closest('button');
   if (!button) return;
+  if (button.id==='send-attendance' && !state.busy) {
+    const key=state.day;
+    const draft=getAttendanceDraft(current);
+    work(async()=>{
+      current=await request('saveAttendance',{key,revision:draft.revision,present:[...draft.present],
+        passes:[...draft.passes],recognition:draft.recognition});
+      attendanceDrafts.delete(key);
+      tabReads.clear();
+      rememberTab('attendance',{key},current);
+      paint();
+    },'出欠を送信中…','出欠を送信しました。');
+    return;
+  }
   if (button.dataset.stage) {
     const stage = Number(button.dataset.stage);
     state.journeyStage = state.journeyStage===stage ? null : stage;
