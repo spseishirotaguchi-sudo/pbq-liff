@@ -3,10 +3,11 @@ const pbqPlayerJourney = (() => {
   const FINAL_TITLE = '「p.b.q レジェンド」の称号';
 const esc = value => String(value ?? '').replace(/[&<>"']/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 
-function playerCard(level) {
+function playerCard(level, points) {
   const grade = Math.min(6,Math.floor(level/5));
   return '<section class="level-card" data-grade="'+grade+'"><div class="court" aria-hidden="true"></div><div class="card-head"><span class="mark">p.b.q</span><small>PLAYER CARD</small></div>'+
     '<div class="lv">Lv.<strong>'+level+'</strong></div>'+
+    (Number.isFinite(points)?'<p class="card-points">現在のポイント <strong>'+points.toLocaleString('ja-JP')+'</strong> pt</p>':'')+
     (level===MAX_LEVEL?'<span class="tag">p.b.q レジェンド　殿堂入り</span>':'')+'</section>';
 }
 function rewardLabel(level, gift) {
