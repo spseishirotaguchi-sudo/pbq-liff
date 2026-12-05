@@ -196,14 +196,14 @@ function renderFeedback(data){
   const months=[...new Set([state.calendar.today.slice(0,7),...items.map(item=>item.month)])].sort().reverse();
   const month=state.feedbackMonth || months[0];
   const monthLabel=value=>value.slice(0,4)+'年'+Number(value.slice(5))+'月';
-  const shown=items.filter(item=>item.month===month && (!state.storyFeedback || item.share));
-  view.innerHTML=heading('メンバーの感想','ストーリー用表示では、匿名での紹介に同意した感想だけが表示されます。')+
+  const shown=items.filter(item=>item.month===month);
+  view.innerHTML=heading('メンバーの感想','月を選んで感想を確認できます。ストーリー用表示は、スクリーンショット用に余計な表示を省きます。')+
     '<section class="panel feedback-controls"><label>対象月<select data-select="feedbackMonth">'+
     months.map(value=>'<option value="'+esc(value)+'" '+(value===month?'selected':'')+'>'+esc(monthLabel(value))+'</option>').join('')+
     '</select></label><label><input type="checkbox" id="story-feedback" '+(state.storyFeedback?'checked':'')+
     '> ストーリー用表示</label></section>'+
     (shown.length?shown.map(item=>'<article class="feedback-card"><header><span class="feedback-brand">p.b.q</span><span>'+
-      esc(monthLabel(item.month))+(state.storyFeedback?'':item.share?' ・ 匿名紹介に同意済み':' ・ 運営のみ')+
+      esc(monthLabel(item.month))+(state.storyFeedback?'':' ・ メンバーの感想')+
       '</span></header><blockquote>'+esc(item.text)+'</blockquote></article>').join(''):empty('この月に表示できる感想はまだありません。'));
 }
 function renderRewards(data){
