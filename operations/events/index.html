@@ -6,6 +6,11 @@
 <title>イベント参加申込｜p.b.q</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f4f0;color:#211c20;font:16px/1.65 system-ui,sans-serif}main{max-width:620px;margin:auto;padding:24px 16px 48px}header{border-left:4px solid #961530;padding-left:14px;margin-bottom:22px}header p,h1,h2,section p{margin:0}header p{color:#961530;font-weight:700}h1{font-size:25px}section{background:white;padding:18px;margin:12px 0;border:1px solid #dedad5;border-radius:12px}h2{font-size:20px}section p{margin:6px 0;overflow-wrap:anywhere}.description{white-space:pre-wrap}.state{font-size:14px;font-weight:700;color:#205d49}.action{display:block;width:100%;text-align:center;padding:11px;margin-top:12px;border:1px solid #205d49;border-radius:8px;font:inherit;font-weight:700;background:#205d49;color:white;text-decoration:none}.cancel{background:white;color:#205d49}.action:disabled{opacity:.55}
+details{margin-top:12px;border-top:1px solid #dedad5;padding-top:10px}
+summary{cursor:pointer;font-weight:700}
+form{margin-top:12px;padding:12px;background:#f6f4f0;border-radius:8px}
+form h3{margin:0;font-size:16px}
+form label{display:block;margin-top:10px}
 </style>
 <main>
 <header><p>p.b.q</p><h1>イベント参加申込</h1></header>
@@ -16,10 +21,10 @@
 <script>
 const endpoint='https://script.google.com/macros/s/AKfycbwFleZTrYMBT1ih-WcEpUvVc59dq8e2Bz5M1iLdVBoBB84FP_P--JQm55u2wytCww5-Kg/exec?pbqOps=1';
 const notice=document.querySelector('#notice'), list=document.querySelector('#events');
-async function request(action,id){
+async function request(action,input){
   const idToken=liff.getIDToken(),uid=liff.getDecodedIDToken()?.sub;
   if (!idToken || !uid) throw new Error('公式LINEから開き直してください。');
-  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,input:{id},idToken,uid})});
+  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,input,idToken,uid})});
   const data=await response.json();
   if (!data.ok) throw new Error(data.error||'イベントを読み込めませんでした。');
   return data.result;
@@ -39,27 +44,70 @@ function render(events){
     const date=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'numeric',day:'numeric',weekday:'short'}).format(new Date(event.startAt));
     card.append(element('h2',event.title),element('p',date+' '+event.start+'〜'+finish),element('p',event.place));
     card.append(element('p',event.status+(event.applied?' ・申込済み':''),'state'));
+    if(event.applied && event.paidEvent) card.append(element('p',event.paid?'入金確認済み':'お支払いのご案内は公式LINEのトークをご確認ください。'));
     if (event.description) card.append(element('p',event.description,'description'));
-    if (!event.url) card.append(element('p','参加申込 '+event.count+'名'));
-    if (event.url && event.status==='申込受付中') {
-      const link=element('a','申込フォームを開く','action');
-      link.href=event.url;
-      card.append(link);
-    } else if (!event.url && !event.cancelled && (event.status==='申込受付中'||(event.applied&&Date.parse(event.startAt)>Date.now()))) {
-      const button=element('button',event.applied?'参加を取り消す':'申し込む','action'+(event.applied?' cancel':''));
-      button.onclick=async()=>{
-        if (event.applied && !window.confirm('このイベントの参加を取り消しますか？')) return;
-        list.querySelectorAll('button').forEach(item=>item.disabled=true);
-        notice.textContent='処理中…';
-        try {
-          render(await request(event.applied?'eventCancel':'eventApply',event.id));
-          notice.textContent=event.applied?'参加を取り消しました。':'参加申込が完了しました。';
-        } catch(error) {
-          notice.textContent=error.message;
-          list.querySelectorAll('button').forEach(item=>item.disabled=false);
-        }
+    if (typeof event.fee === 'number') card.append(element('p','参加費 '+event.fee.toLocaleString('ja-JP')+'円'));
+    const roster=document.createElement('details');
+    roster.append(element('summary','参加者一覧（'+event.count+'名）'));
+    const attendees=document.createElement('ol');
+    for(const name of event.attendees || []) attendees.append(element('li',name));
+    roster.append(attendees);
+    card.append(roster);
+
+    async function submit(action,input){
+      list.querySelectorAll('button').forEach(item=>item.disabled=true);
+      notice.textContent='処理中…';
+      try {
+        render(await request(action,input));
+        notice.textContent=action==='eventCancel'?'参加を取り消しました。':'参加申込が完了しました。';
+      } catch(error) {
+        notice.textContent=error.message;
+        notice.scrollIntoView({block:'nearest'});
+        list.querySelectorAll('button').forEach(item=>item.disabled=false);
+      }
+    }
+
+    if (!event.cancelled && event.applied && Date.parse(event.startAt)>Date.now()) {
+      const button=element('button','参加を取り消す','action cancel');
+      button.onclick=()=>{
+        const confirmText=event.paidEvent && Date.now()>=Date.parse(event.cancelFeeStartsAt)
+          ? '前日・当日のキャンセル料は参加費の100％です。参加を取り消しますか？'
+          : 'このイベントの参加を取り消しますか？';
+        if(window.confirm(confirmText)) submit('eventCancel',{id:event.id});
       };
       card.append(button);
+    } else if (event.status==='申込受付中' && typeof event.fee==='number') {
+      const open=element('button','申し込む','action');
+      open.type='button';
+      open.setAttribute('aria-expanded','false');
+      open.setAttribute('aria-controls','apply-'+event.id);
+      const form=document.createElement('form');
+      form.id='apply-'+event.id;
+      form.hidden=true;
+      const label=document.createElement('label');
+      const agree=document.createElement('input');
+      agree.type='checkbox';
+      agree.required=true;
+      label.append(agree,document.createTextNode(' 参加者一覧にLINEの表示名が掲載されることを確認しました。'));
+      const confirm=element('button','この内容で申し込む','action');
+      form.append(element('h3','申込内容の確認'),element('p',event.title+'に参加する'));
+      if(event.fee>0){
+        form.append(element('p','参加費 '+event.fee.toLocaleString('ja-JP')+'円・事前支払いのみ'));
+        form.append(element('p','開催日の前日・当日のキャンセル料は参加費の100％です。'));
+        form.append(element('p','支払い案内は申込後に公式LINEでお送りします。'));
+        label.lastChild.textContent=' 参加条件と、参加者一覧にLINEの表示名が掲載されることを確認しました。';
+      }
+      form.append(label,confirm);
+      open.onclick=()=>{
+        form.hidden=!form.hidden;
+        open.setAttribute('aria-expanded',String(!form.hidden));
+        if(!form.hidden) agree.focus();
+      };
+      form.onsubmit=e=>{
+        e.preventDefault();
+        submit('eventApply',{id:event.id,confirmed:agree.checked,fee:event.fee});
+      };
+      card.append(open,form);
     }
     list.append(card);
   }
