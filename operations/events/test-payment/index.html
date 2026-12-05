@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>お支払いのテスト｜p.b.q</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px 16px;background:#f6f4f0;color:#211c20;font:16px/1.65 system-ui,sans-serif}
+main{max-width:520px;margin:auto;background:#fff;padding:24px;border:1px solid #dedad5;border-radius:12px}
+h1{margin:6px 0 12px;font-size:24px}.tag{font-weight:700;color:#961530}.amount{font-size:28px;font-weight:750}button{display:block;width:100%;font:inherit;font-weight:700;color:#fff;background:#205d49;padding:12px;border:0;border-radius:8px}button:disabled{opacity:.55}
+</style>
+<main>
+<span class="tag">p.b.q｜テスト決済</span>
+<h1>イベント参加費のお支払い</h1>
+<p>申込テスト（運営確認用）</p>
+<p class="amount">3,500円</p>
+<p>これは架空の決済画面です。押しても支払いは発生しません。</p>
+<button id="simulate" type="button">テスト支払いを完了する</button>
+<p id="result" role="status"></p>
+</main>
+<script>
+const button = document.querySelector('#simulate');
+button.addEventListener('click',()=>{
+  button.disabled=true;
+  document.querySelector('#result').textContent='テスト支払いの操作が完了しました。入金記録は変更されません。';
+});
+</script>
+</html>
