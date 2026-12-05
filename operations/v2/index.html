@@ -37,11 +37,11 @@ button.action,.filters button{min-height:44px;padding:8px 13px;background:var(--
 </div></nav>
 <main><div id="status" class="status-line" role="status">LINEで本人確認中…</div><div id="view"></div></main>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-<script src="../../assets/player-journey.js?v=1"></script>
+<script src="../../assets/player-journey.js?v=2"></script>
 <script>
 'use strict';
 const MAX_LEVEL = 30;
-const GIFTS = [[5,'練習参加費1回無料券'],[10,'イベント参加費1,000円割引券'],[15,'p.b.qマグカップ'],[20,'周年祭で表彰'],[25,'達成者食事会'],[30,'殿堂入り記念Tシャツ']];
+const GIFTS = [[5,'練習参加費1回無料券'],[10,'イベント参加費1,000円割引券（1回分）'],[15,'p.b.qマグカップ'],[20,'周年祭で表彰'],[25,'達成者食事会'],[30,'殿堂入り記念Tシャツ']];
 const view = document.querySelector('#view');
 const status = document.querySelector('#status');
 const refreshView = document.querySelector('#refresh-view');
@@ -206,7 +206,7 @@ function renderRewards(data){
   const relevant = rewards.filter(item => item.checked===state.delivered);
   view.innerHTML = heading('特典管理','受け渡し・表彰などが済んだらチェックします。')+'<section class="panel"><div class="filters">'+
     [false,true].map(done=>'<button data-delivered="'+done+'" aria-pressed="'+(done===state.delivered)+'">'+(done?'対応済み':'未対応')+' '+rewards.filter(item=>item.checked===done).length+'件</button>').join('')+'</div><ol class="rows">'+
-    relevant.map(item=>'<li><label class="row"><input type="checkbox" data-reward="'+esc(item.key)+'" '+(item.checked?'checked':'')+'><span>'+esc(item.name)+'<small>Lv.'+item.level+'　'+esc(item.gift)+'</small>'+(item.checked?'<small>'+esc(item.when)+(item.reached?'':'　出欠訂正で現在は未到達')+'</small>':'')+'</span></label></li>').join('')+'</ol>'+
+    relevant.map(item=>'<li><label class="row"><input type="checkbox" data-reward="'+esc(item.key)+'" '+(item.checked?'checked':'')+'><span>'+esc(item.name)+'<small>Lv.'+item.level+'　'+esc(pbqPlayerJourney.rewardLabel(item.level,item.gift))+'</small>'+(item.checked?'<small>'+esc(item.when)+(item.reached?'':'　出欠訂正で現在は未到達')+'</small>':'')+'</span></label></li>').join('')+'</ol>'+
     (relevant.length?'':empty(state.delivered?'対応済みの特典はありません。':'対応が必要な特典はありません。'))+'</section>';
 }
 function renderRanking(data){

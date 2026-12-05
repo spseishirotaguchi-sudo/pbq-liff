@@ -9,7 +9,12 @@ function playerCard(level) {
     '<div class="lv">Lv.<strong>'+level+'</strong></div>'+
     (level===MAX_LEVEL?'<span class="tag">p.b.q レジェンド　殿堂入り</span>':'')+'</section>';
 }
+function rewardLabel(level, gift) {
+  return level === 10 ? 'イベント参加費1,000円割引券（1回分）' : gift;
+}
+
 function rewardJourney(level, gifts, selectedStage, delivered = new Set()){
+  gifts = gifts.map(([target,gift])=>[target,rewardLabel(target,gift)]);
   const reached = gifts.findLast(([target])=>target<=level);
   const next = gifts.find(([target])=>target>level);
   const standing = reached?.[0] ?? 1;
@@ -33,12 +38,12 @@ function rewardJourney(level, gifts, selectedStage, delivered = new Set()){
       const upcoming=target===next?.[0];
       const selected=target===selectedStage;
       const style=(achieved?'reached':upcoming?'next-reward':'')+(selected?' selected-reward':'');
-      const phrases=target===30?[FINAL_TITLE,'＋'+gift]:target===10?['イベント参加費','1,000円割引券']:[gift];
+      const phrases=target===30?[FINAL_TITLE,'＋'+gift]:target===10?['イベント参加費','1,000円割引券','（1回分）']:[gift];
       const label=phrases.map(phrase=>'<span class="reward-phrase">'+esc(phrase)+'</span>').join('<wbr>');
       return '<li class="'+style+'" data-reward-level="'+target+'"><strong>Lv.'+target+'</strong><span class="reward-name">'+label+'</span>'+
         (achieved?'<span class="reward-tag">'+(delivered.has(target)?'受け取り済み':'✓ 達成')+'</span>':upcoming?'<span class="reward-tag">次の特典</span>':'')+'</li>';
     }).join('')+'</ol></div></section>';
 }
 
-return {playerCard,rewardJourney};
+return {playerCard,rewardJourney,rewardLabel};
 })();
