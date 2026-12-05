@@ -177,7 +177,7 @@ function renderAttendance(data){
       ? '<p class="muted">声かけ役・盛り上げ役は、出席したメンバーから各1人選べます。</p>' : '')+
     (editable?'<div class="attendance-actions"><p class="muted">'+
       (draft?'未送信の変更があります。':data.finalized?'出欠は送信済みです。':'出欠は未送信です。')+'</p>'+
-      (day.kind==='practice'?'<p class="muted">22時ごろの加入案内は、送信済みの出欠で出席になっている体験の方に届きます。</p>':'')+
+      (day.kind==='practice'?'<p class="muted">体験参加者への加入案内は22:00以降に順次送られます。最初の案内に間に合うよう、当日22:00までに「出欠を送信」を押してください。22:00を過ぎても当日中の次回処理で反映されます。日付が変わると自動案内の対象外です。</p>':'')+
       '<button type="button" id="send-attendance">'+(data.finalized?'出欠を再送信':'出欠を送信')+'</button></div>':'')+'</section>';
 }
 
