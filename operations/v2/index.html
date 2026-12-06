@@ -292,10 +292,13 @@ function fetchTab(action,input,fresh=false){
     if(tabReads.get(key)?.pending===pending) rememberTab(action,input,data);
     return data;
   }).catch(error=>{
-    if(tabReads.get(key)?.pending===pending) tabReads.delete(key);
+    if(tabReads.get(key)?.pending===pending) {
+      if(entry?.data) tabReads.set(key,{data:entry.data,expires:0});
+      else tabReads.delete(key);
+    }
     throw error;
   });
-  tabReads.set(key,{pending});
+  tabReads.set(key,{data:entry?.data,pending});
   return pending;
 }
 function tabInput(action){
@@ -309,7 +312,14 @@ async function readTab(fresh=false){
   if(state.tab==='preview') return paint();
   if(state.tab==='attendance' && !state.day) return renderAttendance(null);
   if(state.tab==='capacity' && !state.capacityDay) return renderCapacity(null);
-  current = await fetchTab(state.tab,tabInput(state.tab),fresh);
+  const input=tabInput(state.tab);
+  const previous=tabReads.get(tabKey(state.tab,input));
+  if(!fresh && previous?.data){
+    current=previous.data;
+    paint();
+    if(!(previous.expires>Date.now())) announce('最新のデータを取得中…');
+  }
+  current = await fetchTab(state.tab,input,fresh);
   paint();
 }
 refreshView.addEventListener('click',()=>{
