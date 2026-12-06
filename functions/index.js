@@ -1,9 +1,12 @@
 const eventEntry = /^\/operations\/events\/?(?:[?#]|$)/;
+const opsEntry = /^\/operations(?:\/v2)?\/?(?:[?#]|$)/;
 
 export function onRequestGet({request, next}) {
   const url = new URL(request.url);
   const state = url.searchParams.get('liff.state') || '';
-  if (url.pathname !== '/' || !eventEntry.test(state)) return next();
+  if (url.pathname !== '/') return next();
+  const title=opsEntry.test(state)?'管理ページ':eventEntry.test(state)?'イベント参加申込':'';
+  if (!title) return next();
 
   // LIFF first initializes at the configured endpoint. Leave the URL and
   // credentials untouched so the SDK can complete its secondary redirect.
@@ -12,7 +15,7 @@ export function onRequestGet({request, next}) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>イベント参加申込｜p.b.q</title>
+<title>${title}｜p.b.q</title>
 <link rel="preconnect" href="https://static.line-scdn.net" crossorigin>
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <style>
@@ -21,7 +24,7 @@ main{max-width:620px;margin:auto;padding:24px 16px}
 h1{margin:0;font-size:25px}
 </style>
 <main>
-<h1>イベント参加申込</h1>
+<h1>${title}</h1>
 <p id="loading" role="status">LINEでページを開いています…</p>
 </main>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
