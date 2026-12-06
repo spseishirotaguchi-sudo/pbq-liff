@@ -158,17 +158,19 @@ function renderAttendance(data){
   const roster = (data?.roster || []).map(row=>draft?{...row,checked:draft.present.has(row.key),freePass:draft.passes.has(row.key)}:row);
   const recognition = draft?.recognition || data?.recognition;
   const editable = day?.started && !day.cancelled && data?.revision;
-  const list = roster.filter(row => row.checked || day?.kind!=='event' || !state.search || row.name.includes(state.search));
-  const visible = day?.kind==='event' && !state.search ? list.filter(row=>row.checked) : list;
+  const visible = day?.kind==='event'
+    ? roster.filter(row=>row.checked || (state.search ? row.name.includes(state.search) : row.registered))
+    : roster;
   view.innerHTML = heading('出欠管理','出席した人にチェックを入れ、全員分を確認してから「出欠を送信」を押してください。')+'<section class="panel"><label class="picker">開催日程<select data-select="day">'+options(days,state.day,attendanceTitle)+'</select></label>'+
     (day?.cancelled?empty('開催中止') : day && !day.started ? empty('開始後に出席を記録できます。') : '')+
-    (day?.kind==='event' ? '<label>名前で検索<input id="person-search" type="search" placeholder="参加したメンバーの名前" value="'+esc(state.search)+'"></label>' : '')+
+    (day?.kind==='event' ? '<label>名前で検索（手動で追加する場合）<input id="person-search" type="search" placeholder="参加したメンバーの名前" value="'+esc(state.search)+'"></label>' : '')+
     '<div class="summary"><span>出席 <strong>'+roster.filter(row=>row.checked).length+'人</strong></span>'+
+    (day?.kind==='event'?'<span>申込 <strong>'+roster.filter(row=>row.registered).length+'人</strong></span>':'')+
     (day?.kind==='practice' && roster.some(row=>row.activity)
       ? '<span>支払対象 <strong>'+roster.filter(row=>row.checked && row.activity==='play' && !row.freePass).length+
         '人</strong></span><span>無料券 <strong>'+roster.filter(row=>row.checked && row.freePass).length+'人</strong></span>' : '')+
     '</div><ol class="rows">'+visible.map(row=>attendanceRow(row,day,recognition)).join('')+'</ol>'+
-    (visible.length?'':empty(day?.kind==='event'?'名前を検索して出席をチェックしてください。':'参加確定者がいません。'))+
+    (visible.length?'':empty(day?.kind==='event'?'イベント申込者はまだいません。手動で記録する場合は名前を検索してください。':'参加確定者がいません。'))+
     (day?.kind==='practice' && day.started && !day.cancelled && roster.some(row=>row.checked && row.earns && row.activity)
       ? '<p class="muted">声かけ役・盛り上げ役は、出席したメンバーから各1人選べます。</p>' : '')+
     (editable?'<div class="attendance-actions"><p class="muted">'+
