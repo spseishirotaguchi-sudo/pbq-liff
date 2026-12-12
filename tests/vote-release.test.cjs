@@ -13,7 +13,7 @@ function env({now,rows=ROWS(),form=[[BUYER,'名前','自動一致'],[OTHER,'x','
   const F=rows.map(r=>[r[5]]);
   const practicesSheet={getLastRow:()=>rows.length+1,getRange:(r,c,n,m)=>({getValues:()=>r===1?[HEAD,...rows]:F.slice(0,n)}),
     getRangeList:cells=>({setValue:v=>cells.forEach(a=>{const i=+a.slice(1)-2;rows[i][5]=v;F[i][0]=v;sheetWrites.push(a);})})};
-  const formSheet={getLastRow:()=>form.length+1,getRange:()=>({getValues:()=>form})};
+  const formSheet={getDataRange:()=>({getValues:()=>[['名前','LINEユーザーID','LINE名','照合状況'],...form.map(r=>[r[1],r[0],'',r[2]])]})};
   const ctx=vm.createContext({console,Math,JSON,Object,String,Number,Array,RegExp,Error,Intl,
     Date:class extends Date{constructor(...a){super(...(a.length?a:[clock]));} static now(){return clock;}},
     SHEET_PRACTICES:'practices',DEFAULT_CAPACITY:20,DEFAULT_TRIAL_CAP:3,DEFAULT_SEMI_CAP:3,

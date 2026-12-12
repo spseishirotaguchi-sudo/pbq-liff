@@ -9,8 +9,8 @@ var EARLY_VOTE = {
   opensAt: '2026-12-12T20:00:00+09:00',
   closesAt: '2026-12-25T18:00:00+09:00',
   formSheetId: '1FYq8H6FHHG-TyoD7k1PS7ZrTsyT9SR8q1w-ipZpHt8w',
-  uidCol: 25,      // Y列 LINEユーザーID
-  statusCol: 27    // AA列 照合状況（「対象外」で始まる行は除く）
+  uidHeader: 'LINEユーザーID',   // 列は見出し名で探す（並べ替えても動く）
+  statusHeader: '照合状況'       // 「対象外」で始まる行は除く
 };
 var EARLY_VOTE_TEXT = "【Tシャツ購入者限定🏀1月練習日の先行投票】\nお疲れさまです！\nチームTシャツを注文してくれて、本当にありがとうございます！🙇\n\n感謝の気持ちを込めて、購入してくれたみなさんだけ、1月の練習日の参加投票を一足先に開けました！\nメニューの「参加投票」から、参加したい日を選んでください！\n\n一般公開は12月25日（金）18時です。\nそれまでに投票してもらえれば、先に参加枠を確保できます🔥\n\nよろしくお願いします！";
 
@@ -31,9 +31,11 @@ function earlyVoteUids_() {
   var cache = CacheService.getScriptCache(), hit = cache.get('early_vote_uids');
   if (hit) return JSON.parse(hit);
   var sh = SpreadsheetApp.openById(EARLY_VOTE.formSheetId).getSheets()[0];
-  var n = sh.getLastRow() - 1, seen = {}, out = [];
-  if (n > 0) sh.getRange(2, EARLY_VOTE.uidCol, n, EARLY_VOTE.statusCol - EARLY_VOTE.uidCol + 1).getValues().forEach(function(r) {
-    var uid = String(r[0] || '').trim(), status = String(r[r.length - 1] || '');
+  var values = sh.getDataRange().getValues(), head = values.shift().map(function(h) { return String(h).trim(); });
+  var ui = head.indexOf(EARLY_VOTE.uidHeader), si = head.indexOf(EARLY_VOTE.statusHeader), seen = {}, out = [];
+  if (ui < 0) throw new Error('Tシャツ回答シートに「' + EARLY_VOTE.uidHeader + '」列が見つかりません。');
+  values.forEach(function(r) {
+    var uid = String(r[ui] || '').trim(), status = si >= 0 ? String(r[si] || '') : '';
     if (!/^U[0-9a-f]{32}$/.test(uid) || status.indexOf('対象外') === 0 || seen[uid]) return;
     seen[uid] = true; out.push(uid);
   });
@@ -46,7 +48,8 @@ function earlyVoteAllows_(uid, monthKey, row, nowMs) {
   if (!uid || monthKey !== EARLY_VOTE.month || !earlyVoteWindowOpen_(nowMs)) return false;
   if (scheduleTrue_(row[5]) || practiceIsCancelled_(row[11])) return false;
   if (isAdmin_(uid)) return true;
-  return earlyVoteUids_().indexOf(uid) >= 0;
+  try { return earlyVoteUids_().indexOf(uid) >= 0; }
+  catch (err) { console.warn('early_vote_list_unavailable'); return false; }  // 名簿が読めなくても通常の投票は止めない
 }
 
 /* ---------- 毎月25日18:00の一般公開 ---------- */
