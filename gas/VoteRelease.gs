@@ -43,11 +43,32 @@ function earlyVoteUids_() {
   return out;
 }
 
+/** 本人テスト用（12/12 本人依頼）：このIDだけ先行開始前から先行分を見られる。 */
+var EARLY_VOTE_OWNER_UID = 'U43cf9c2d622e29c52815c3a96431cd16';
+function earlyVoteTestUids_() {
+  try { return JSON.parse(props_().getProperty('EARLY_VOTE_TEST_UIDS') || '[]'); } catch (e) { return []; }
+}
+function enableEarlyVoteTestForOwner() {
+  assertBroadcastOperator_();
+  props_().setProperty('EARLY_VOTE_TEST_UIDS', JSON.stringify([EARLY_VOTE_OWNER_UID]));
+  Logger.log('先行投票テストを有効化（本人のみ）'); return earlyVoteTestUids_().length;
+}
+function disableEarlyVoteTest() { assertBroadcastOperator_(); props_().deleteProperty('EARLY_VOTE_TEST_UIDS'); return 0; }
+/** 先行案内と同じ本文を本人だけに今すぐ1通送る。購入者向けの20時の予約には影響しない。 */
+function sendEarlyVoteTestToOwner() {
+  assertBroadcastOperator_();
+  var res = mediaLineRequest_('multicast', {to: [EARLY_VOTE_OWNER_UID], messages: [{type: 'text', text: EARLY_VOTE_TEXT}]}, Utilities.getUuid());
+  var r = {httpCode: res.getResponseCode(), to: 1}; Logger.log(JSON.stringify(r)); return r;
+}
+
 /** F列が非表示でも、先行期間中の対象月・開催予定の行を購入者（と運営）にだけ見せる。 */
 function earlyVoteAllows_(uid, monthKey, row, nowMs) {
-  if (!uid || monthKey !== EARLY_VOTE.month || !earlyVoteWindowOpen_(nowMs)) return false;
+  if (!uid || monthKey !== EARLY_VOTE.month) return false;
+  var now = nowMs || Date.now();
+  var tester = now < Date.parse(EARLY_VOTE.closesAt) && earlyVoteTestUids_().indexOf(uid) >= 0;
+  if (!tester && !earlyVoteWindowOpen_(now)) return false;
   if (scheduleTrue_(row[5]) || practiceIsCancelled_(row[11])) return false;
-  if (isAdmin_(uid)) return true;
+  if (tester || isAdmin_(uid)) return true;
   try { return earlyVoteUids_().indexOf(uid) >= 0; }
   catch (err) { console.warn('early_vote_list_unavailable'); return false; }  // 名簿が読めなくても通常の投票は止めない
 }

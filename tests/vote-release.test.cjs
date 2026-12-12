@@ -106,3 +106,17 @@ test('先行案内は20:30を過ぎたら送らない',()=>{
   e.setNow(T('2026-12-12T20:31:00+09:00'));e.ctx.dispatchVoteMulticast();
   assert.equal(e.sent.length,0);assert.equal(e.ctx.getEarlyVoteBroadcastStatus().state,'expired');
 });
+
+test('本人テスト：有効化した本人だけ20時前から見られ、12/25 18時で終わる',()=>{
+  const e=env({now:T('2026-12-12T10:50:00+09:00')}),OWNER='U43cf9c2d622e29c52815c3a96431cd16';
+  assert.deepEqual(e.visible(OWNER),['0119pm','1222pm']);
+  e.ctx.enableEarlyVoteTestForOwner();
+  assert.deepEqual(e.visible(OWNER),['0107pm','0110pm','0119pm','1222pm']);
+  assert.deepEqual(e.visible(BUYER),['0119pm','1222pm']);
+  e.setNow(T('2026-12-25T18:00:00+09:00'));assert.deepEqual(e.visible(OWNER),['0119pm','1222pm']);
+});
+test('本人テスト送信は本人1人だけ',()=>{
+  const e=env({now:T('2026-12-12T10:50:00+09:00')});e.ctx.sendEarlyVoteTestToOwner();
+  assert.equal(e.sent.length,1);assert.deepEqual([...e.sent[0].to],['U43cf9c2d622e29c52815c3a96431cd16']);
+  assert.equal(e.triggers.length,0);
+});
