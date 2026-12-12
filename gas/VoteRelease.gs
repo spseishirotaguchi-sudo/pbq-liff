@@ -157,6 +157,7 @@ function previewVoteRelease() {
   var at = props_().getProperty('VOTE_RELEASE_NEXT') || nextVoteReleaseAt_(Date.now());
   var month = voteReleaseTargetMonth_(at), rows = voteReleaseSheetRows_(ss_().getSheetByName(SHEET_PRACTICES));
   var early = voteReleaseTargets_(rows, EARLY_VOTE.month);
+  CacheService.getScriptCache().remove('early_vote_uids');
   var r = {version: VOTE_RELEASE_VERSION, nextReleaseAt: at, targetMonth: month,
     targetIds: voteReleaseTargets_(rows, month).map(function(t) { return t.id; }),
     earlyMonth: EARLY_VOTE.month, earlyWindowOpen: earlyVoteWindowOpen_(), earlyPracticeIds: early.map(function(t) { return t.id; }),
