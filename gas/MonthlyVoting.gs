@@ -8,7 +8,8 @@ function votingMonthlyExemptPractice_(id, day, time, place, session) {
     || (id === '1129pm' && day === '2026-11-29' && place === '西体育館');
 }
 
-function votingPracticeCatalog_() {
+/** uidを渡すと、先行投票の対象者には先行公開中の行も見せる（VoteRelease.gs）。 */
+function votingPracticeCatalog_(uid) {
   var out = {};
   practiceStatusRows_().forEach(function(r) {
     var id = String(r[0]).trim();
@@ -18,7 +19,7 @@ function votingPracticeCatalog_() {
     var day = scheduleDay_(r[1], r[10]);
     var session = normalizeSession_(r[8]) || sessionOf_(time, place);
     out[id] = {
-      visible: String(r[5]).toUpperCase() !== 'FALSE' && !cancelled,
+      visible: (String(r[5]).toUpperCase() !== 'FALSE' || (typeof earlyVoteAllows_ === 'function' && earlyVoteAllows_(uid, day.slice(0, 7), r))) && !cancelled,
       cancelled: cancelled,
       practice: {
         id: id, date: date, time: time, place: place, label: composeLabel_(date, time, place),
