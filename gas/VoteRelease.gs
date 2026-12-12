@@ -53,23 +53,23 @@ function earlyVoteAllows_(uid, monthKey, row, nowMs) {
 
 var VOTE_RELEASE_HANDLER = 'runMonthlyVoteRelease';
 
-function jstParts_(ms) {
+function vrJstParts_(ms) {
   var s = Utilities.formatDate(new Date(ms), 'Asia/Tokyo', 'yyyy-MM-dd-HH-mm').split('-').map(Number);
   return {y: s[0], m: s[1], d: s[2], h: s[3], min: s[4]};
 }
-function pad2_(n) { return (n < 10 ? '0' : '') + n; }
-function releaseIso_(y, m) { return y + '-' + pad2_(m) + '-25T18:00:00+09:00'; }
+function vrPad2_(n) { return (n < 10 ? '0' : '') + n; }
+function vrReleaseIso_(y, m) { return y + '-' + vrPad2_(m) + '-25T18:00:00+09:00'; }
 
 /** 次回（まだ来ていない）25日18:00 JST。 */
 function nextVoteReleaseAt_(nowMs) {
-  var p = jstParts_(nowMs), iso = releaseIso_(p.y, p.m);
-  if (nowMs >= Date.parse(iso)) { var y = p.m === 12 ? p.y + 1 : p.y, m = p.m === 12 ? 1 : p.m + 1; iso = releaseIso_(y, m); }
+  var p = vrJstParts_(nowMs), iso = vrReleaseIso_(p.y, p.m);
+  if (nowMs >= Date.parse(iso)) { var y = p.m === 12 ? p.y + 1 : p.y, m = p.m === 12 ? 1 : p.m + 1; iso = vrReleaseIso_(y, m); }
   return iso;
 }
 /** 公開日時（25日18:00）→ 公開する練習の年月（翌月）。 */
 function voteReleaseTargetMonth_(releaseIso) {
   var y = Number(releaseIso.slice(0, 4)), m = Number(releaseIso.slice(5, 7));
-  return m === 12 ? (y + 1) + '-01' : y + '-' + pad2_(m + 1);
+  return m === 12 ? (y + 1) + '-01' : y + '-' + vrPad2_(m + 1);
 }
 
 /** practicesの2行目以降（空行を含めて行番号を保つ）。列構成を確認する。 */
@@ -131,9 +131,10 @@ function runMonthlyVoteRelease() {
       // 1件も公開しなかった月は案内を送らない（練習日の取り込み漏れの可能性）。
       if (targets.length) {
         var monthNum = Number(month.slice(5, 7));
-        result.broadcast = scheduleVoteMulticast_({key: 'PBQ_VOTE_RELEASE_' + month.replace('-', ''), handler: 'dispatchVoteMulticast',
+        try { result.broadcast = scheduleVoteMulticast_({key: 'PBQ_VOTE_RELEASE_' + month.replace('-', ''), handler: 'dispatchVoteMulticast',
           scheduledAt: at, expiresAt: new Date(Date.parse(at) + 3 * 3600 * 1000).toISOString(),
-          text: monthlyVoteReleaseText_(monthNum), audience: 'member,semi', onlyUids: null, immediate: true});
+          text: monthlyVoteReleaseText_(monthNum), audience: 'member,semi', onlyUids: null, immediate: true}).state; }
+        catch (err) { result.broadcast = 'error: ' + String((err && err.message) || err).slice(0, 200); }
       }
       props_().setProperty(key, JSON.stringify(result));
     }
