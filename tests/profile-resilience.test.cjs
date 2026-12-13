@@ -41,10 +41,10 @@ test('保存済みの練習日があっても、起動時にLINE認証と最新�
       getDecodedIDToken:()=>({sub:'synthetic'}),getIDToken:()=>'synthetic-token'
     };
     h.c.boot();
-    if(tier!=='trial') assert.match(h.el('root').innerHTML,/data-practice-book="1016am" disabled/);
+    if(tier!=='trial') assert.match(h.el('root').innerHTML,/data-pick-play="1016am" disabled/);
     await settle();
     assert.deepEqual(h.calls,['bootstrap']);
     assert.equal(h.c.state.fresh,true);
-    if(tier!=='trial') assert.match(h.el('root').innerHTML,/data-practice-book="1016am">申し込む/);
+    if(tier!=='trial') assert.match(h.el('root').innerHTML,/data-pick-play="1016am">/);
   }
 });

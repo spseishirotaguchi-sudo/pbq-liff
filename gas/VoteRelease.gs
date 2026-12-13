@@ -305,3 +305,13 @@ function voteMulticastStatus_(key) {
     triggerPresent: voteJobTriggers_().length > 0, attempts: job.attempts, acceptedAt: job.acceptedAt || '', lastError: job.lastError || ''} : {key: key, state: 'not_scheduled'};
   Logger.log(JSON.stringify(r)); return r;
 }
+
+/** 担当枠の受付判定。先行公開中で本人に見えている日（item.visible）は、F列がFALSEでも受付中として扱う。 */
+function earlyVoteOpenPractice_(pid, item, now, rows) {
+  var open = waitlistPractice_(pid, now, rows);
+  if (open || !item || !item.visible || item.cancelled) return open;
+  var list = (rows || practiceStatusRows_()).filter(function(r) { return String(r[0]).trim() === String(pid); });
+  if (list.length !== 1) return null;
+  var copy = list[0].slice(); copy[5] = true;
+  return waitlistPractice_(pid, now, [copy]);
+}

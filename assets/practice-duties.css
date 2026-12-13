@@ -19,3 +19,15 @@ main.wrap{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
 .pick.day-heading{cursor:default}
 .practice-feedback{margin:0;color:#215440;font-size:13px;font-weight:650}
 .practice-feedback.is-error{color:#a22633}
+
+/* まとめて選んで送信（2026-12-13） */
+body.has-footer main.wrap{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+.vote-check{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 4px;font-size:16px;font-weight:800;color:#232d27;cursor:pointer}
+.vote-check input,.role-check input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--brick,#c0392b)}
+.role-checks{display:grid;gap:4px;margin-left:12px;padding-left:14px;border-left:2px solid #d9e1d7}
+.role-check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;font-weight:700;color:#33473c;cursor:pointer}
+.role-check input{width:22px;height:22px;accent-color:#21634b}
+.role-check small{margin-left:4px;font-size:11px;font-weight:600}
+.role-check.is-disabled{color:#9aa39a;cursor:not-allowed}
+.role-check.is-disabled input{opacity:.5}
+.pick-change{margin:0;font-size:12px;font-weight:700;color:#8a5a06}
