@@ -1,10 +1,7 @@
-/**
- * メンバー用リッチメニューの「自分のLv.を確認する」アイコンだけを差し替える（2026-12-26）。
- * タップ範囲とリンクは今のメンバー用メニューをそのまま複製し、画像だけを新しくする。
- * 1) pbqMemberMenuIconPreview で確認 → 2) pbqMemberMenuIconApply で差し替え。
- * 戻したいときは pbqMemberMenuIconRollback。
- */
-const PBQ_MEMBER_MENU_ICON_IMAGE = 'https://pbq-liff.pages.dev/richmenu_member_v11.png';
+// メンバー用リッチメニューの「自分のLv.を確認する」アイコンだけを差し替える（2026-12-26）。
+// タップ範囲とリンクは今のメンバー用メニューをそのまま複製し、画像だけを新しくする。
+// 1) pbqMemberMenuIconPreview で確認 → 2) pbqMemberMenuIconApply で差し替え。戻すときは pbqMemberMenuIconRollback。
+const PBQ_MEMBER_MENU_ICON_IMAGE = 'https://pbq-liff.pages.dev/assets/richmenu/member_v11.png';
 const PBQ_MEMBER_MENU_ICON_KEY = 'PBQ_MEMBER_MENU_ICON_20261226';
 
 function pbqMemberMenuIconState_() {
